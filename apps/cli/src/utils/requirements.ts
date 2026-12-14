@@ -149,7 +149,11 @@ export function getLocalVersionRequirements(
   if (config.packageManager !== "bun") {
     requirements.push(...getNodeToolingRequirements(config));
   } else if (config.runtime === "node") {
-    addNodeRequirement(requirements, ">=22.0.0", "the selected Node.js server runtime");
+    addNodeRequirement(
+      requirements,
+      config.backend === "hono" ? ">=22.12.0" : ">=22.0.0",
+      "the selected Node.js server runtime",
+    );
   }
 
   return requirements;

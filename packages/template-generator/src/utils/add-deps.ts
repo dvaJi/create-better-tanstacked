@@ -57,9 +57,9 @@ export const dependencyVersionMap = {
   // Peer dep of elysia; Bun isolated linker won't install peers, so Node/tsx fails without it.
   "@sinclair/typebox": "^0.34.52",
 
-  "@hono/node-server": "^2.1.3",
+  "@hono/node-server": "^2.1.11",
   "@hono/trpc-server": "^0.4.2",
-  hono: "^4.13.12",
+  hono: "^5.0.0",
 
   turbo: "^2.11.7",
   "vite-plus": "1.0.0",
