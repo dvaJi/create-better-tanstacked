@@ -4,13 +4,13 @@ import { generate, EMBEDDED_TEMPLATES } from "@better-t-stack/template-generator
 import { writeTree } from "@better-t-stack/template-generator/fs-writer";
 import { log } from "@clack/prompts";
 import { Result } from "better-result";
-import fs from "fs-extra";
-import pc from "picocolors";
 
 import type { DbSetupOptions, ProjectConfig, SupportedProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { isSilent } from "../../utils/context";
 import { ProjectCreationError } from "../../utils/errors";
 import { formatProject } from "../../utils/file-formatter";
+import fs from "../../utils/fs";
 import { getLatestCLIVersion } from "../../utils/get-latest-cli-version";
 import {
   beginInterruptibleScope,

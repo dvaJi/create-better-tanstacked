@@ -1,9 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import path from "node:path";
 
-import fs from "fs-extra";
-
 import { create } from "../src/index";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 

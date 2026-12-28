@@ -1,13 +1,13 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import { execa } from "execa";
-import fs from "fs-extra";
 
 import type { ProjectConfig } from "../../types";
 import { AddonSetupError } from "../../utils/errors";
 import { shouldSkipExternalCommands } from "../../utils/external-commands";
+import fs from "../../utils/fs";
 import { getPackageRunnerPrefix } from "../../utils/package-runner";
+import { runCommand } from "../../utils/run-command";
 import { createSpinner } from "../../utils/terminal-output";
 
 function getWebFrontend(frontend: Pick<ProjectConfig, "frontend">["frontend"]) {
@@ -80,7 +80,7 @@ export async function setupTauri(config: ProjectConfig): Promise<Result<void, Ad
 
   const result = await Result.tryPromise({
     try: async () => {
-      await execa(command, args, {
+      await runCommand(command, args, {
         cwd: clientPackageDir,
         env: { CI: "true" },
       });

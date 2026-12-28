@@ -2,9 +2,8 @@ import type { Writable } from "node:stream";
 
 import { wrapTextWithPrefix } from "@clack/core";
 import { log } from "@clack/prompts";
-import { consola, createConsola } from "consola";
-import pc from "picocolors";
 
+import pc from "./colors";
 import { isSilent } from "./context";
 import { S_BAR, S_STEP_CANCEL, S_STEP_SUBMIT, SPINNER_FRAMES } from "./glyphs";
 import { wasInterrupted } from "./interrupt";
@@ -123,14 +122,6 @@ export function createSpinner(output?: SpinnerOutput): SpinnerLike {
   return isSilent() ? noopSpinner : createTerminalSpinner(output ?? process.stdout);
 }
 
-const baseConsola = createConsola({
-  ...consola.options,
-  formatOptions: {
-    ...consola.options.formatOptions,
-    date: false,
-  },
-});
-
 export const cliLog = {
   info(message: string) {
     if (!isSilent()) log.info(message);
@@ -152,18 +143,18 @@ export const cliLog = {
 
 export const cliConsola = {
   error(message: string) {
-    if (!isSilent() && !wasInterrupted()) baseConsola.error(message);
+    if (!isSilent() && !wasInterrupted()) console.error(message);
   },
   warn(message: string) {
-    if (!isSilent()) baseConsola.warn(message);
+    if (!isSilent()) console.warn(message);
   },
   info(message: string) {
-    if (!isSilent()) baseConsola.info(message);
+    if (!isSilent()) console.info(message);
   },
   fatal(message: string) {
-    if (!isSilent()) baseConsola.fatal(message);
+    if (!isSilent()) console.error(message);
   },
   box(message: string) {
-    if (!isSilent()) baseConsola.box(message);
+    if (!isSilent()) console.log(message);
   },
 };

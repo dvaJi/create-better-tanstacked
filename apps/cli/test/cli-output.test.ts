@@ -1,15 +1,18 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { execa } from "execa";
-import fs from "fs-extra";
+import fs from "../src/utils/fs";
+import { runCommand } from "../src/utils/run-command";
 
 import { SMOKE_DIR } from "./setup";
 
 const cliPath = join(import.meta.dir, "../dist/cli.mjs");
+const runtime = process.env.BTS_CLI_RUNTIME === "bun" ? "bun" : "node";
+const runtimeExecutable =
+  runtime === "bun" ? (Bun.which("bun") ?? "bun") : (Bun.which("node") ?? "node");
 
 async function runCli(args: string[]) {
-  const result = await execa("node", [cliPath, ...args], {
+  const result = await runCommand(runtimeExecutable, [cliPath, ...args], {
     cwd: SMOKE_DIR,
     timeout: 15_000,
     reject: false,

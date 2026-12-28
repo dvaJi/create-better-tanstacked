@@ -11,6 +11,7 @@ import type {
   DatabaseSetup,
   Frontend,
   ORM,
+  PackageManager,
   ProjectConfig,
   Runtime,
 } from "./types";
@@ -18,6 +19,7 @@ import type {
 export const TASK_RUNNER_ADDONS: readonly Addons[] = ["turborepo", "vite-plus"];
 export const OBSERVABILITY_ADDONS: readonly Addons[] = ["evlog", "axiom"];
 export const STATIC_DESKTOP_ADDONS: readonly Addons[] = ["tauri", "electrobun"];
+export const BUN_TOOLS_CONFLICT_ADDONS: readonly Addons[] = ["oxlint", "vite-plus"];
 
 // TanStack Start supports built-in server routes for the fullstack backend option.
 export const FULLSTACK_FRONTENDS = ["tanstack-start"] as const satisfies readonly Frontend[];
@@ -37,6 +39,7 @@ export const ADDON_COMPATIBILITY = {
   "vite-plus": [],
   mcp: [],
   oxlint: [],
+  "bun-tools": [],
   fumadocs: [],
   opentui: [],
   skills: [],
@@ -104,7 +107,15 @@ export function validateAddonCompatibility(
   auth?: Auth,
   backend?: Backend,
   runtime?: Runtime,
+  packageManager?: PackageManager,
 ): AddonCompatibility {
+  if (addon === "bun-tools" && packageManager !== undefined && packageManager !== "bun") {
+    return {
+      isCompatible: false,
+      reason: "bun-tools addon requires the bun package manager.",
+    };
+  }
+
   if (
     OBSERVABILITY_ADDONS.some((value) => value === addon) &&
     !supportsEvlogAddon(frontend, backend, runtime)

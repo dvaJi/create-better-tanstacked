@@ -2,12 +2,10 @@ import path from "node:path";
 
 import { isCancel, select } from "@clack/prompts";
 import { Result } from "better-result";
-import { type ExecaError, execa } from "execa";
-import fs from "fs-extra";
-import pc from "picocolors";
 
 import { DbSetupModeSchema } from "../../types";
 import type { PackageManager, ProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { isSilent } from "../../utils/context";
 import { addEnvVariablesToFile, type EnvVariable } from "../../utils/env-utils";
 import {
@@ -16,7 +14,9 @@ import {
   UserCancelledError,
   userCancelled,
 } from "../../utils/errors";
+import fs from "../../utils/fs";
 import { getPackageExecutionArgs } from "../../utils/package-runner";
+import { runCommand } from "../../utils/run-command";
 import { cliLog } from "../../utils/terminal-output";
 import {
   type DatabaseSetupCliOptions,
@@ -67,7 +67,7 @@ async function readSupabaseStatus(serverDir: string, packageManager: PackageMana
   const statusArgs = getPackageExecutionArgs(packageManager, "supabase status --agent no -o env");
   const result = await Result.tryPromise({
     try: async () => {
-      const { stdout } = await execa(statusArgs[0], statusArgs.slice(1), { cwd: serverDir });
+      const { stdout } = await runCommand(statusArgs[0], statusArgs.slice(1), { cwd: serverDir });
       return stdout;
     },
     catch: () => "",
@@ -83,7 +83,7 @@ async function initializeSupabase(
   return Result.tryPromise({
     try: async () => {
       const supabaseInitArgs = getPackageExecutionArgs(packageManager, "supabase init");
-      await execa(supabaseInitArgs[0], supabaseInitArgs.slice(1), {
+      await runCommand(supabaseInitArgs[0], supabaseInitArgs.slice(1), {
         cwd: serverDir,
         stdio: "inherit",
       });
@@ -114,37 +114,27 @@ async function startSupabase(
 
   return Result.tryPromise({
     try: async () => {
-      const subprocess = execa(supabaseStartArgs[0], supabaseStartArgs.slice(1), {
-        cwd: serverDir,
-      });
-
       let stdoutData = "";
-
-      if (subprocess.stdout) {
-        subprocess.stdout.on("data", (data) => {
-          const text = data.toString();
-          if (!isSilent()) {
-            process.stdout.write(text);
-          }
+      await runCommand(supabaseStartArgs[0]!, supabaseStartArgs.slice(1), {
+        cwd: serverDir,
+        onStdout: (text) => {
           stdoutData += text;
-        });
-      }
-
-      if (subprocess.stderr) {
-        subprocess.stderr.pipe(process.stderr);
-      }
-
-      await subprocess;
+          if (!isSilent()) process.stdout.write(text);
+        },
+        onStderr: (text) => {
+          process.stderr.write(text);
+        },
+      });
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       return stdoutData;
     },
     catch: (e) => {
-      const execaError = e as ExecaError;
-      const isDockerError = execaError?.message?.includes("Docker is not running");
+      const error = e instanceof Error ? e : new Error(String(e));
+      const isDockerError = error.message.includes("Docker is not running");
       const message = isDockerError
         ? "Docker is not running. Please start Docker and try again."
-        : `Failed to start Supabase services: ${execaError?.message ?? String(e)}`;
+        : `Failed to start Supabase services: ${error.message}`;
 
       return new DatabaseSetupError({
         provider: "supabase",

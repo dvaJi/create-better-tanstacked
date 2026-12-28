@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +12,10 @@ export {
 
 const __filename = fileURLToPath(import.meta.url);
 const distPath = path.dirname(__filename);
-export const PKG_ROOT = path.join(distPath, "../");
+export const PKG_ROOT =
+  [path.join(distPath, ".."), path.join(path.dirname(process.execPath), "..")].find((root) =>
+    existsSync(path.join(root, "package.json")),
+  ) ?? path.join(distPath, "..");
 
 export const DEFAULT_CONFIG_BASE = {
   projectName: "my-better-t-app",

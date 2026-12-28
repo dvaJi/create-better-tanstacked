@@ -15,8 +15,8 @@ import {
   isCancel,
 } from "@clack/core";
 import { limitOptions } from "@clack/prompts";
-import pc from "picocolors";
 
+import pc from "../utils/colors";
 import {
   didLastPromptShowUI as ctxDidLastPromptShowUI,
   getPromptProgress,

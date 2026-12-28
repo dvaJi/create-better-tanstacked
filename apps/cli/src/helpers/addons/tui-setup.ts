@@ -1,16 +1,16 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import { $ } from "execa";
-import fs from "fs-extra";
-import pc from "picocolors";
 
 import { isCancel, navigableSelect, setIsFirstPrompt } from "../../prompts/navigable";
 import type { ProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { isNonInteractive } from "../../utils/context";
 import { AddonSetupError, UserCancelledError, userCancelled } from "../../utils/errors";
 import { shouldSkipExternalCommands } from "../../utils/external-commands";
+import fs from "../../utils/fs";
 import { getPackageExecutionArgs } from "../../utils/package-runner";
+import { $ } from "../../utils/run-command";
 import { cliLog, createSpinner } from "../../utils/terminal-output";
 
 type TuiTemplate = "core" | "react" | "solid";

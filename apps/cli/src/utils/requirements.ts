@@ -1,13 +1,13 @@
 import os from "node:os";
 
 import { Result } from "better-result";
-import { execa } from "execa";
-import { clean, coerce, satisfies } from "semver";
 
 import type { PackageManager, ProjectConfig } from "../types";
 
 import { CLIError } from "./errors";
 import { shouldSkipExternalCommands } from "./external-commands";
+import { runCommand } from "./run-command";
+import { normalizeVersion, satisfies } from "./semver";
 
 type RequirementConfig = Pick<
   ProjectConfig,
@@ -60,11 +60,6 @@ const PACKAGE_MANAGER_UPGRADE_INSTRUCTIONS = {
 
 const NODE_UPGRADE_INSTRUCTION =
   "Install the latest Node.js 24 LTS release from https://nodejs.org, then rerun the command.";
-
-function normalizeVersion(value: string): string | null {
-  const trimmed = value.trim();
-  return clean(trimmed) ?? coerce(trimmed)?.version ?? null;
-}
 
 function addNodeRequirement(
   requirements: VersionRequirement[],
@@ -146,6 +141,14 @@ export function getLocalVersionRequirements(
 ): VersionRequirement[] {
   const requirements = getBaselineRequirements(config.packageManager, hostRuntime);
 
+  if (config.addons.includes("bun-tools") && config.packageManager === "bun") {
+    requirements.push({
+      tool: "bun",
+      range: ">=1.5.0",
+      reason: "Bun's built-in check, lint, and format commands",
+    });
+  }
+
   if (config.packageManager !== "bun") {
     requirements.push(...getNodeToolingRequirements(config));
   } else if (config.runtime === "node") {
@@ -169,7 +172,7 @@ function formatRequirementError(
     return `Could not read the ${label} version from "${rawVersion}".`;
   }
 
-  if (!satisfies(version, requirement.range, { includePrerelease: true })) {
+  if (!satisfies(version, requirement.range)) {
     return `${label} ${version} does not satisfy ${requirement.range} required by ${requirement.reason}.`;
   }
 
@@ -235,8 +238,8 @@ export function getLocalToolRecommendations(
   const version = normalizeVersion(rawVersion);
   if (
     !version ||
-    !satisfies(version, PACKAGE_MANAGER_VERSION_RANGES.bun, { includePrerelease: true }) ||
-    satisfies(version, RECOMMENDED_BUN_VERSION_RANGE, { includePrerelease: true })
+    !satisfies(version, PACKAGE_MANAGER_VERSION_RANGES.bun) ||
+    satisfies(version, RECOMMENDED_BUN_VERSION_RANGE)
   ) {
     return [];
   }
@@ -249,7 +252,7 @@ export function getLocalToolRecommendations(
 async function readToolVersion(tool: Tool): Promise<string | null> {
   const result = await Result.tryPromise({
     try: async () => {
-      const { stdout } = await execa(tool, ["--version"], {
+      const { stdout } = await runCommand(tool, ["--version"], {
         cwd: os.tmpdir(),
         stderr: "pipe",
       });

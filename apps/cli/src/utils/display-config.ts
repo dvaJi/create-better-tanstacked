@@ -1,6 +1,6 @@
-import pc from "picocolors";
-
 import type { ProjectConfig } from "../types";
+
+import pc from "./colors";
 
 export type ConfigDisplayRow = {
   label: string;
@@ -42,6 +42,7 @@ const VALUE_LABELS = {
   tauri: "Tauri",
   electrobun: "Electrobun",
   oxlint: "Oxlint + Oxfmt",
+  "bun-tools": "Bun check, lint & fmt",
   lefthook: "Lefthook",
   turborepo: "Turborepo",
   "vite-plus": "Vite+",

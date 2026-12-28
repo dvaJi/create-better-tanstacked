@@ -386,6 +386,7 @@ export function validateFullConfig(
         config.auth,
         config.backend,
         config.runtime,
+        config.packageManager,
       );
       config.addons = [...new Set(config.addons)];
     }
@@ -433,6 +434,7 @@ export function validateConfigForProgrammaticUse(config: Partial<ProjectConfig>)
         config.auth,
         config.backend,
         config.runtime,
+        config.packageManager,
       );
     }
 

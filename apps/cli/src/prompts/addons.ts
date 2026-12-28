@@ -5,10 +5,12 @@ import {
   type Auth,
   type Backend,
   type Frontend,
+  type PackageManager,
   type ProjectConfig,
   type Runtime,
 } from "../types";
 import {
+  BUN_TOOLS_CONFLICT_ADDONS,
   OBSERVABILITY_ADDONS,
   TASK_RUNNER_ADDONS,
   getCompatibleAddons,
@@ -31,7 +33,7 @@ interface AddonDisplay {
 
 type AddonProjectConfig = Pick<
   ProjectConfig,
-  "frontend" | "addons" | "auth" | "backend" | "runtime"
+  "frontend" | "addons" | "auth" | "backend" | "runtime" | "packageManager"
 >;
 
 function getAddonDisplay(addon: Addons): AddonDisplay {
@@ -62,6 +64,10 @@ function getAddonDisplay(addon: Addons): AddonDisplay {
     case "oxlint":
       label = "Oxlint";
       hint = "Oxlint + Oxfmt (linting & formatting)";
+      break;
+    case "bun-tools":
+      label = "Bun Tools";
+      hint = "Built-in bun check, lint, and format (no extra packages)";
       break;
     case "lefthook":
       label = "Lefthook";
@@ -129,7 +135,7 @@ function getAddonDisplay(addon: Addons): AddonDisplay {
 
 const ADDON_GROUPS = {
   "Monorepo & Tasks": ["turborepo", "vite-plus"],
-  "Code Quality": ["oxlint", "lefthook"],
+  "Code Quality": ["oxlint", "bun-tools", "lefthook"],
   Documentation: ["fumadocs"],
   TanStack: ["tanstack-table", "tanstack-charts", "tanstack-db", "tanstack-ai"],
   "Platform Extensions": ["pwa", "tauri", "electrobun", "opentui"],
@@ -167,7 +173,7 @@ function sortAndPruneGroupedOptions(groupedOptions: Record<string, AddonOption[]
   });
 }
 
-function validateAddonSelection(selected: Addons[] | undefined) {
+function validateAddonSelection(selected: Addons[] | undefined, packageManager?: PackageManager) {
   const selectedTaskRunners = selected?.filter((addon) => TASK_RUNNER_ADDONS.includes(addon)) ?? [];
   if (selectedTaskRunners.length > 1) {
     return "Choose Turborepo or Vite+ as your task runner, not more than one.";
@@ -178,6 +184,19 @@ function validateAddonSelection(selected: Addons[] | undefined) {
   if (selectedObservabilityAddons.length > 1) {
     return "Choose evlog or Axiom, not both. Axiom already includes evlog.";
   }
+
+  if (selected?.includes("bun-tools")) {
+    const conflictingAddons = selected.filter((addon) =>
+      (BUN_TOOLS_CONFLICT_ADDONS as readonly Addons[]).includes(addon),
+    );
+    if (conflictingAddons.length > 0) {
+      return "Choose Bun Tools or Oxlint/Vite+ for linting and formatting, not both.";
+    }
+  }
+
+  if (packageManager !== undefined && packageManager !== "bun" && selected?.includes("bun-tools")) {
+    return "Bun Tools requires the Bun package manager.";
+  }
 }
 
 export async function getAddonsChoice(
@@ -187,6 +206,7 @@ export async function getAddonsChoice(
   backend?: Backend,
   runtime?: Runtime,
   previousValue?: Addons[],
+  packageManager?: PackageManager,
 ) {
   if (addons !== undefined) return addons;
 
@@ -202,6 +222,7 @@ export async function getAddonsChoice(
       auth,
       backend,
       runtime,
+      packageManager,
     );
     if (!isCompatible) continue;
 
@@ -224,7 +245,7 @@ export async function getAddonsChoice(
     initialValues: initialValues,
     required: false,
     exclusive: [TASK_RUNNER_ADDONS, OBSERVABILITY_ADDONS],
-    validate: validateAddonSelection,
+    validate: (selected) => validateAddonSelection(selected, packageManager),
   });
 
   if (isCancel(response)) throw new UserCancelledError({ message: "Operation cancelled" });
@@ -244,6 +265,7 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
     config.auth,
     config.backend,
     config.runtime,
+    config.packageManager,
   );
 
   for (const addon of compatibleAddons) {
@@ -263,7 +285,7 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
     options: groupedOptions,
     required: false,
     exclusive: [TASK_RUNNER_ADDONS, OBSERVABILITY_ADDONS],
-    validate: validateAddonSelection,
+    validate: (selected) => validateAddonSelection(selected, config.packageManager),
   });
 
   if (!Array.isArray(response)) throw new UserCancelledError({ message: "Operation cancelled" });

@@ -1,17 +1,17 @@
 import type { DatabaseConfig } from "./config";
 {{#if (eq dbSetup "d1")}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/d1";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): DrizzleD1Database<typeof relations> {
 	return drizzle(env.DB, { relations });
 }
 {{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): LibSQLDatabase<typeof relations> {
 	const client = createClient({
 		url: env.DATABASE_URL,
 {{#if (eq dbSetup "turso")}}
@@ -24,10 +24,10 @@ export function createDb(env: DatabaseConfig) {
 
 {{else if (eq runtime "workers")}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): LibSQLDatabase<typeof relations> {
 	const client = createClient({
 		url: env.DATABASE_URL || "",
 {{#if (eq dbSetup "turso")}}

@@ -1,11 +1,11 @@
 import { Result } from "better-result";
-import { $ } from "execa";
-import pc from "picocolors";
 
 import type { PackageManager } from "../../types";
+import pc from "../../utils/colors";
 import { ProjectCreationError } from "../../utils/errors";
 import { shouldSkipExternalCommands } from "../../utils/external-commands";
 import { getInterruptSignal, startInterruptibleStep, wasInterrupted } from "../../utils/interrupt";
+import { $ } from "../../utils/run-command";
 import { createSpinner } from "../../utils/terminal-output";
 
 export type InstallStatus = "installed" | "cancelled" | "skipped";

@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import path from "node:path";
 
-import fs from "fs-extra";
-
 import { setupNeonPostgres } from "../src/helpers/database-providers/neon-setup";
 import { create } from "../src/index";
 import { readBtsConfig } from "../src/utils/bts-config";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 

@@ -1,5 +1,4 @@
 import { Result } from "better-result";
-import { execa } from "execa";
 import z from "zod";
 
 import { isCancel, navigableSelect, setIsFirstPrompt } from "../prompts/navigable";
@@ -7,6 +6,7 @@ import { isCancel, navigableSelect, setIsFirstPrompt } from "../prompts/navigabl
 import { commandExists } from "./command-exists";
 import { CLIError } from "./errors";
 import { shouldSkipExternalCommands } from "./external-commands";
+import { runCommand as execCommand } from "./run-command";
 
 export const ProjectLauncherSchema = z
   .enum([
@@ -391,7 +391,7 @@ type CommandRunner = (
 ) => Promise<void>;
 
 const runCommand: CommandRunner = async (command, args, options) => {
-  await execa(command, args, options);
+  await execCommand(command, args, options);
 };
 
 export async function launchProject(

@@ -1,14 +1,14 @@
 import { Result } from "better-result";
-import { $ } from "execa";
-import pc from "picocolors";
 
 import { navigableMultiselect, navigableSelect } from "../../prompts/navigable";
 import { navigableGroup } from "../../prompts/navigable-group";
 import type { AddonOptions, ProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { isNonInteractive } from "../../utils/context";
 import { AddonSetupError, UserCancelledError } from "../../utils/errors";
 import { shouldSkipExternalCommands } from "../../utils/external-commands";
 import { getPackageRunnerPrefix } from "../../utils/package-runner";
+import { $ } from "../../utils/run-command";
 import { cliLog, createSpinner } from "../../utils/terminal-output";
 
 type McpTransport = "http" | "sse";

@@ -1,6 +1,6 @@
-import { QueryClient } from "@tanstack/react-query";
-import { collectionOptions, DbClient } from "@tanstack/react-db";
+import { createCollection } from "@tanstack/react-db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
+import { QueryClient } from "@tanstack/react-query";
 
 export type Project = {
   id: string;
@@ -16,15 +16,13 @@ const seedProjects: Project[] = [
   { id: "4", name: "Virtual lists", status: "active", score: 88 },
 ];
 
-export function createDbClient() {
-  return new DbClient({ queryClient: new QueryClient() });
-}
+const queryClient = new QueryClient();
 
-export const projectCollection = collectionOptions("projects", (client) =>
+export const projectCollection = createCollection(
   queryCollectionOptions({
     id: "projects",
     queryKey: ["projects"],
-    queryClient: client.requireDependency<QueryClient>("queryClient"),
+    queryClient,
     queryFn: async () => seedProjects,
     getKey: (project: Project) => project.id,
   }),

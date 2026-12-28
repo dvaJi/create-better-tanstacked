@@ -1,13 +1,13 @@
 import path from "node:path";
 
 import { isCancel, text } from "@clack/prompts";
-import fs from "fs-extra";
-import pc from "picocolors";
 
 import { DEFAULT_CONFIG } from "../constants";
 import { ProjectNameSchema } from "../types";
+import pc from "../utils/colors";
 import { markPromptShown } from "../utils/context";
 import { UserCancelledError } from "../utils/errors";
+import fs from "../utils/fs";
 import { isMissingPathError } from "../utils/fs-error";
 import { cliConsola } from "../utils/terminal-output";
 

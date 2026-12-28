@@ -1,14 +1,26 @@
+import os from "node:os";
 import path from "node:path";
 
 import { Result, TaggedError } from "better-result";
-import envPaths from "env-paths";
-import fs from "fs-extra";
 
 import type { ProjectConfig } from "../types";
 
+import fs from "./fs";
 import { getLatestCLIVersion } from "./get-latest-cli-version";
 
-const paths = envPaths("better-t-stack", { suffix: "" });
+function getDataDir(name: string): string {
+  if (process.platform === "darwin") {
+    return path.join(os.homedir(), "Library", "Application Support", name);
+  }
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    return path.join(localAppData, name, "Data");
+  }
+  const base = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+  return path.join(base, name);
+}
+
+const dataDir = getDataDir("better-t-stack");
 const HISTORY_FILE = "history.json";
 
 export class HistoryError extends TaggedError("HistoryError")<{
@@ -45,11 +57,11 @@ type HistoryData = {
 };
 
 function getHistoryDir(): string {
-  return paths.data;
+  return dataDir;
 }
 
 function getHistoryPath(): string {
-  return path.join(paths.data, HISTORY_FILE);
+  return path.join(dataDir, HISTORY_FILE);
 }
 
 function generateId(): string {

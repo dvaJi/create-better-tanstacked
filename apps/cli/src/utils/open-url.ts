@@ -1,4 +1,4 @@
-import { $ } from "execa";
+import { $ } from "./run-command";
 
 export async function openUrl(url: string): Promise<void> {
   const platform = process.platform;

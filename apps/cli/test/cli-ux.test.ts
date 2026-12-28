@@ -10,6 +10,7 @@ import type { ProjectConfig } from "../src/types";
 import { getCliSubcommandCommand } from "../src/utils/cli-invocation";
 import { getPromptProgress, runWithContextAsync, type PromptProgress } from "../src/utils/context";
 import { getConfigSections } from "../src/utils/display-config";
+import { S_STEP_BACK } from "../src/utils/glyphs";
 
 describe("CLI flow presentation", () => {
   it("supports back navigation through custom streams", async () => {
@@ -36,7 +37,7 @@ describe("CLI flow presentation", () => {
     const plainRendered = stripVTControlCharacters(rendered);
     expect(plainRendered).toContain("Pick a framework");
     expect(plainRendered).toContain("back");
-    expect(plainRendered).toContain("<  Pick a framework");
+    expect(plainRendered).toContain(`${S_STEP_BACK}  Pick a framework`);
     expect(plainRendered).not.toContain("■");
   });
 

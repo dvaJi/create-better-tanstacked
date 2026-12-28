@@ -1,9 +1,10 @@
 import { expect } from "bun:test";
 import { join } from "node:path";
 
-import fs from "fs-extra";
-import { parse } from "yaml";
+import { YAML } from "bun";
 import { z } from "zod";
+
+import fs from "../src/utils/fs";
 
 const versions = z.record(z.string(), z.string());
 const catalogsSchema = z.object({
@@ -44,7 +45,7 @@ export async function assertWorkspaceGraph(projectDir: string) {
   const pnpmPath = join(projectDir, "pnpm-workspace.yaml");
   const catalogs = catalogsSchema.parse(
     (await fs.pathExists(pnpmPath))
-      ? parse(await fs.readFile(pnpmPath, "utf8"))
+      ? YAML.parse(await fs.readFile(pnpmPath, "utf8"))
       : Array.isArray(workspaces)
         ? {}
         : (workspaces ?? {}),

@@ -7,6 +7,7 @@ import {
 import {
   TASK_RUNNER_ADDONS,
   OBSERVABILITY_ADDONS,
+  BUN_TOOLS_CONFLICT_ADDONS,
   FULLSTACK_FRONTENDS,
   validateAddonCompatibility,
   supportsPrismaWebDeploy,
@@ -16,6 +17,7 @@ import {
 export {
   TASK_RUNNER_ADDONS,
   OBSERVABILITY_ADDONS,
+  BUN_TOOLS_CONFLICT_ADDONS,
   supportsEvlogAddon,
   isFrontendAllowedWithBackend,
   allowedApisForFrontends,
@@ -35,6 +37,7 @@ import type {
   Backend,
   CLIInput,
   Frontend,
+  PackageManager,
   Payments,
   ProjectConfig,
   Runtime,
@@ -48,7 +51,15 @@ import { ValidationError } from "./errors";
 type ValidationResult = Result<void, ValidationError>;
 type AddonCompatibilityConfig = Pick<
   ProjectConfig,
-  "frontend" | "auth" | "backend" | "runtime" | "webDeploy" | "database" | "orm" | "dbSetup"
+  | "frontend"
+  | "auth"
+  | "backend"
+  | "runtime"
+  | "webDeploy"
+  | "database"
+  | "orm"
+  | "dbSetup"
+  | "packageManager"
 >;
 function validationErr(message: string): ValidationResult {
   return Result.err(new ValidationError({ message }));
@@ -268,6 +279,7 @@ export function getCompatibleAddons(
   auth?: Auth,
   backend?: Backend,
   runtime?: Runtime,
+  packageManager?: PackageManager,
 ) {
   return allAddons.filter((addon) => {
     if (existingAddons.includes(addon)) return false;
@@ -288,7 +300,30 @@ export function getCompatibleAddons(
       return false;
     }
 
-    const { isCompatible } = validateAddonCompatibility(addon, frontend, auth, backend, runtime);
+    if (
+      addon === "bun-tools" &&
+      existingAddons.some((existing) =>
+        (BUN_TOOLS_CONFLICT_ADDONS as readonly Addons[]).includes(existing),
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      (BUN_TOOLS_CONFLICT_ADDONS as readonly Addons[]).includes(addon) &&
+      existingAddons.includes("bun-tools")
+    ) {
+      return false;
+    }
+
+    const { isCompatible } = validateAddonCompatibility(
+      addon,
+      frontend,
+      auth,
+      backend,
+      runtime,
+      packageManager,
+    );
     return isCompatible;
   });
 }
@@ -299,6 +334,7 @@ export function validateAddonsAgainstFrontends(
   auth?: Auth,
   backend?: Backend,
   runtime?: Runtime,
+  packageManager?: PackageManager,
 ): ValidationResult {
   const selectedTaskRunners = addons.filter((addon) =>
     (TASK_RUNNER_ADDONS as readonly Addons[]).includes(addon),
@@ -309,9 +345,27 @@ export function validateAddonsAgainstFrontends(
     );
   }
 
+  if (addons.includes("bun-tools")) {
+    const conflictingAddons = addons.filter((addon) =>
+      (BUN_TOOLS_CONFLICT_ADDONS as readonly Addons[]).includes(addon),
+    );
+    if (conflictingAddons.length > 0) {
+      return validationErr(
+        `Cannot combine 'bun-tools' with ${conflictingAddons.map((addon) => `'${addon}'`).join(", ")}. Choose one linting and formatting setup.`,
+      );
+    }
+  }
+
   for (const addon of addons) {
     if (addon === "none") continue;
-    const compatibility = validateAddonCompatibility(addon, frontends, auth, backend, runtime);
+    const compatibility = validateAddonCompatibility(
+      addon,
+      frontends,
+      auth,
+      backend,
+      runtime,
+      packageManager,
+    );
     if (!compatibility.isCompatible) {
       return validationErr(`Incompatible addon/frontend combination: ${compatibility.reason}`);
     }
@@ -329,6 +383,7 @@ export function validateAddonsAgainstConfig(
     config.auth,
     config.backend,
     config.runtime,
+    config.packageManager,
   );
   if (addonResult.isErr()) return addonResult;
 

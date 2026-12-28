@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import path from "node:path";
 
-import fs from "fs-extra";
+import fs from "../src/utils/fs";
 
 import { expectSuccess, runCreateTest } from "./test-utils";
 

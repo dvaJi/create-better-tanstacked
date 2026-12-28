@@ -1,6 +1,7 @@
 import { type ProjectConfig, usesAlchemyManagedDatabase } from "@better-t-stack/types";
 import Handlebars from "handlebars";
-import isBinaryPath from "is-binary-path";
+
+import isBinaryPath from "../utils/is-binary-path";
 
 Handlebars.registerHelper("eq", (a, b) => a === b);
 Handlebars.registerHelper("ne", (a, b) => a !== b);

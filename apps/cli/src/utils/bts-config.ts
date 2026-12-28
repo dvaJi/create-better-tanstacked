@@ -3,17 +3,18 @@ import path from "node:path";
 
 import { BetterTStackConfigSchema, type BetterTStackConfig } from "@better-t-stack/types";
 import { Result } from "better-result";
-import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
 
 import { CLIError } from "./errors";
+import { parseJsonc, updateJsonc, type JsonValue } from "./jsonc";
 
 const BTS_CONFIG_FILE = "bts.jsonc";
 
 function parseBtsConfig(content: string): BetterTStackConfig {
-  const errors: ParseError[] = [];
-  const value = parse(content, errors, { allowTrailingComma: true });
-  if (errors.length > 0) throw new Error("Invalid JSONC in bts.jsonc");
-  const selections = value?.addonOptions?.skills?.selections;
+  const value = parseJsonc(content) as {
+    addonOptions?: { skills?: { selections?: Array<{ source?: string }> } };
+  } | null;
+  if (!value) throw new Error("Invalid JSONC in bts.jsonc");
+  const selections = value.addonOptions?.skills?.selections;
   if (Array.isArray(selections)) {
     for (const selection of selections) {
       if (selection?.source === "yusukebe/hono-skill") {
@@ -47,12 +48,11 @@ export async function updateBtsConfig(
       const configPath = path.join(projectDir, BTS_CONFIG_FILE);
       let content = await fs.readFile(configPath, "utf8");
       BetterTStackConfigSchema.parse({ ...parseBtsConfig(content), ...updates });
+      const patch: Record<string, JsonValue> = {};
       for (const [key, value] of Object.entries(updates)) {
-        content = applyEdits(
-          content,
-          modify(content, [key], value, { formattingOptions: { tabSize: 2 } }),
-        );
+        if (value !== undefined) patch[key] = value as JsonValue;
       }
+      content = updateJsonc(content, patch);
       await fs.writeFile(configPath, content, "utf8");
     },
     catch: (cause) =>

@@ -1,11 +1,11 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 
 import { PKG_ROOT } from "../constants";
 
 import { CLIError } from "./errors";
+import fs from "./fs";
 
 export function getLatestCLIVersionResult(): Result<string, CLIError> {
   const packageJsonPath = path.join(PKG_ROOT, "package.json");

@@ -25,6 +25,8 @@ coverage
 out/
 build
 dist
+.compile
+*.bun-check.tsbuildinfo
 
 
 # Debug

@@ -1,6 +1,6 @@
 import { intro, log, outro } from "@clack/prompts";
-import pc from "picocolors";
 
+import pc from "../utils/colors";
 import { formatConfigValue } from "../utils/display-config";
 import { clearHistory, getHistory, type ProjectHistoryEntry } from "../utils/project-history";
 import { renderTitle } from "../utils/render-title";

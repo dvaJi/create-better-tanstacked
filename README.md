@@ -19,7 +19,7 @@ Accepting the CLI defaults creates a TanStack Start app with:
 - Bun, Elysia, and oRPC
 - PostgreSQL, Drizzle, and Better Auth
 - Tailwind CSS and shadcn/ui
-- Turborepo, Oxlint, agent Skills, and MCP configuration
+- Turborepo, Oxlint or Bun's built-in check/lint/format tools, agent Skills, and MCP configuration
 - Docker for the database and server deployment; Cloudflare for web deployment
 
 The CLI still lets you change the backend, database, authentication, API, and deployment choices.

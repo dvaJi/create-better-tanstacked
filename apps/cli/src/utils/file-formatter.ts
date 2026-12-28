@@ -1,10 +1,10 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 import { format } from "oxfmt";
 
 import { ProjectCreationError } from "./errors";
+import fs from "./fs";
 import { OXFMT_FORMAT_OPTIONS } from "./ox-config-defaults";
 
 // A merge can target an installed or previously built project. Never rewrite

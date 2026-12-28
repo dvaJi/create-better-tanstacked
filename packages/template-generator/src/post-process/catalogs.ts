@@ -4,10 +4,10 @@
  */
 
 import type { ProjectConfig } from "@better-t-stack/types";
-import yaml from "yaml";
 
 import type { JsonValue } from "../core/json-types";
 import type { VirtualFileSystem } from "../core/virtual-fs";
+import { isYamlMapping, parseYaml, stringifyYaml, type YamlMapping } from "../utils/yaml";
 
 type PackageJson = {
   name?: string;
@@ -160,18 +160,16 @@ function setupPnpmCatalogs(vfs: VirtualFileSystem, catalog: Record<string, strin
     vfs.writeFile("pnpm-workspace.yaml", content);
   }
 
-  const workspaceYaml = yaml.parse(content);
-
-  if (!workspaceYaml.catalog) {
-    workspaceYaml.catalog = {};
-  }
+  const parsed = parseYaml(content);
+  const workspaceYaml: YamlMapping = isYamlMapping(parsed) ? parsed : {};
+  const existingCatalog = isYamlMapping(workspaceYaml.catalog) ? workspaceYaml.catalog : {};
 
   workspaceYaml.catalog = {
-    ...workspaceYaml.catalog,
+    ...existingCatalog,
     ...catalog,
   };
 
-  vfs.writeFile("pnpm-workspace.yaml", yaml.stringify(workspaceYaml));
+  vfs.writeFile("pnpm-workspace.yaml", stringifyYaml(workspaceYaml));
 }
 
 function updatePackageJsonsWithCatalogs(

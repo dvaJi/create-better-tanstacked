@@ -3,16 +3,16 @@ import path from "node:path";
 
 import { confirm, isCancel, select, text } from "@clack/prompts";
 import { Result } from "better-result";
-import { $ } from "execa";
-import pc from "picocolors";
 import { z } from "zod";
 
 import { DbSetupModeSchema } from "../../types";
 import type { ProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { commandExists } from "../../utils/command-exists";
 import { isSilent } from "../../utils/context";
 import { addEnvVariablesToFile, type EnvVariable } from "../../utils/env-utils";
 import { DatabaseSetupError, UserCancelledError, userCancelled } from "../../utils/errors";
+import { $ } from "../../utils/run-command";
 import { cliLog, createSpinner } from "../../utils/terminal-output";
 import {
   type DatabaseSetupCliOptions,

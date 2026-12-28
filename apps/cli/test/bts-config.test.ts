@@ -2,10 +2,9 @@ import { describe, expect, it, spyOn } from "bun:test";
 import * as fsPromises from "node:fs/promises";
 import { join } from "node:path";
 
-import fs from "fs-extra";
-
 import { add } from "../src/index";
 import { readBtsConfig, updateBtsConfig } from "../src/utils/bts-config";
+import fs from "../src/utils/fs";
 
 import { expectSuccess, runCreateTest } from "./test-utils";
 

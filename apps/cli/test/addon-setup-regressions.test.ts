@@ -1,8 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import path from "node:path";
 
-import fs from "fs-extra";
-
 import { setupMcp, getRecommendedMcpServers } from "../src/helpers/addons/mcp-setup";
 import {
   getCuratedSkillNamesForSourceKey,
@@ -11,6 +9,7 @@ import {
 } from "../src/helpers/addons/skills-setup";
 import type { ProjectConfig } from "../src/types";
 import { runWithContextAsync } from "../src/utils/context";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 
@@ -427,7 +426,9 @@ describe("Addon setup regressions", () => {
 
     expect(result.isOk()).toBe(true);
     const commandLog = await fs.readFile(markerFile, "utf8");
-    expect(commandLog).toContain("skills@latest add expo/skills");
+    expect(commandLog).toContain(
+      "skills@latest add tanstack-skills/tanstack-skills --skill tanstack-router tanstack-query --agent codex -y",
+    );
     expect(commandLog).not.toContain("upgrading-expo");
     expect(commandLog).not.toContain("upgrade");
   });

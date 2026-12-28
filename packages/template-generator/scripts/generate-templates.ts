@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import isBinaryPath from "is-binary-path";
-import { glob } from "tinyglobby";
+import isBinaryPath from "../src/utils/is-binary-path";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +14,9 @@ const BINARY_OUTPUT_DIR = path.join(__dirname, "../templates-binary");
 async function generateTemplates() {
   console.log("📦 Generating embedded templates...");
 
-  const files = await glob("**/*", { cwd: TEMPLATES_DIR, dot: true, onlyFiles: true });
+  const files = Array.from(new Bun.Glob("**/*").scanSync({ cwd: TEMPLATES_DIR, dot: true })).map(
+    (file) => file.replaceAll("\\", "/"),
+  );
 
   // Sort files alphabetically for deterministic output (minimizes git diffs)
   files.sort((a, b) => a.localeCompare(b));
@@ -27,7 +28,7 @@ async function generateTemplates() {
 
   for (const file of files) {
     const fullPath = path.join(TEMPLATES_DIR, file);
-    const normalizedPath = file.replace(/\\/g, "/");
+    const normalizedPath = file.replaceAll("\\", "/");
 
     if (isBinaryPath(file)) {
       binaryFiles.push(normalizedPath);

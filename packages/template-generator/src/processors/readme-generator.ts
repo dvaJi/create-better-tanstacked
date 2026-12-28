@@ -277,6 +277,7 @@ function generateFeaturesList(config: SupportedProjectConfig): string {
     ["tauri", "- **Tauri** - Build native desktop applications"],
     ["electrobun", "- **Electrobun** - Lightweight desktop shell for web frontends"],
     ["oxlint", "- **Oxlint** - Oxlint + Oxfmt (linting & formatting)"],
+    ["bun-tools", "- **Bun Tools** - Built-in bun check, lint, and format"],
     ["turborepo", "- **Turborepo** - Optimized monorepo build system"],
     [
       "vite-plus",
@@ -356,7 +357,17 @@ function generateDatabaseSetup(
   return `${setup}\n`;
 }
 function generateScriptsList(packageManagerRunCmd: string, config: SupportedProjectConfig): string {
-  const { database, addons, backend, dbSetup, frontend, webDeploy, serverDeploy } = config;
+  const {
+    database,
+    addons,
+    backend,
+    dbSetup,
+    frontend,
+    runtime,
+    packageManager,
+    webDeploy,
+    serverDeploy,
+  } = config;
   const hasWeb = hasWebFrontend(frontend);
   const dbSupport = getDbScriptSupport(config);
   const hasAxiom = addons.includes("axiom");
@@ -372,6 +383,14 @@ function generateScriptsList(packageManagerRunCmd: string, config: SupportedProj
     scripts += `\n- \`${packageManagerRunCmd} dev:server\`: Start only the server`;
   }
   scripts += `\n- \`${packageManagerRunCmd} check-types\`: Check TypeScript types across all apps`;
+  if (
+    backend !== "none" &&
+    backend !== "self" &&
+    runtime !== "workers" &&
+    (runtime === "bun" || packageManager === "bun")
+  ) {
+    scripts += `\n- \`cd apps/server && ${packageManagerRunCmd} compile\`: Compile the server into a standalone Bun executable`;
+  }
   if (dbSupport.hasDbScripts) {
     if (dbSupport.hasDbPush)
       scripts += `\n- \`${packageManagerRunCmd} db:push\`: Push schema changes to database`;
@@ -396,6 +415,10 @@ function generateScriptsList(packageManagerRunCmd: string, config: SupportedProj
     }
   } else if (addons.includes("oxlint")) {
     scripts += `\n- \`${packageManagerRunCmd} check\`: Run Oxlint and Oxfmt`;
+  } else if (addons.includes("bun-tools")) {
+    scripts += `\n- \`${packageManagerRunCmd} check\`: Run Bun type checks, lint, and format checks
+- \`${packageManagerRunCmd} lint\`: Run Bun lint checks
+- \`${packageManagerRunCmd} format\`: Format with Bun`;
   }
 
   if (addons.includes("pwa")) {
@@ -634,7 +657,7 @@ function generateGitHooksSection(
 ): string {
   const hasLefthook = addons.includes("lefthook");
   const hasVitePlus = addons.includes("vite-plus");
-  const hasLinting = addons.includes("oxlint") || hasVitePlus;
+  const hasLinting = addons.includes("oxlint") || addons.includes("bun-tools") || hasVitePlus;
   if (!hasLefthook && !hasLinting) return "";
 
   const lines: string[] = ["## Git Hooks and Formatting", ""];

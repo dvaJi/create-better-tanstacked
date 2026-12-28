@@ -2,13 +2,13 @@ import path from "node:path";
 
 import { confirm, isCancel, log, select, spinner } from "@clack/prompts";
 import { Result } from "better-result";
-import fs from "fs-extra";
-import pc from "picocolors";
 
 import { getProjectName } from "../prompts/project-name";
 
+import pc from "./colors";
 import { isSilent } from "./context";
 import { CLIError, UserCancelledError } from "./errors";
+import fs from "./fs";
 import { isMissingPathError } from "./fs-error";
 
 export type ProjectPathState =

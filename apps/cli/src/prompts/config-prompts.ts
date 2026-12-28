@@ -18,7 +18,7 @@ import type {
   ServerDeploy,
   WebDeploy,
 } from "../types";
-import { isSilent } from "../utils/context";
+import { getPackageManager, isSilent } from "../utils/context";
 import { UserCancelledError } from "../utils/errors";
 
 import { getAddonsChoice } from "./addons";
@@ -140,6 +140,7 @@ export async function gatherConfig(
           results.backend,
           results.runtime,
           previousAnswer,
+          flags.packageManager ?? getPackageManager() ?? DEFAULT_CONFIG.packageManager,
         ),
       examples: ({ results, previousAnswer }) =>
         getExamplesChoice(

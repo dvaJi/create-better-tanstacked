@@ -3,9 +3,9 @@ import type { DatabaseConfig } from "./config";
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
-import { drizzle } from "drizzle-orm/planetscale-serverless";
+import { drizzle, type PlanetScaleDatabase } from "drizzle-orm/planetscale-serverless";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): PlanetScaleDatabase<typeof relations> {
 	return drizzle({
 		connection: {
 			host: env.DATABASE_HOST,
@@ -16,9 +16,9 @@ export function createDb(env: DatabaseConfig) {
 	});
 }
 {{else}}
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): MySql2Database<typeof relations> {
 	return drizzle({
 		connection: {
 			uri: env.DATABASE_URL,
@@ -34,9 +34,9 @@ export function createDb(env: DatabaseConfig) {
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
-import { drizzle } from "drizzle-orm/planetscale-serverless";
+import { drizzle, type PlanetScaleDatabase } from "drizzle-orm/planetscale-serverless";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): PlanetScaleDatabase<typeof relations> {
 	return drizzle({
 		connection: {
 			host: env.DATABASE_HOST,
@@ -47,9 +47,9 @@ export function createDb(env: DatabaseConfig) {
 	});
 }
 {{else}}
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): MySql2Database<typeof relations> {
 	return drizzle({
 		connection: {
 			uri: env.DATABASE_URL,

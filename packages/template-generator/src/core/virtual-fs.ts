@@ -1,87 +1,80 @@
-import type { Dirent } from "node:fs";
-
-import { memfs } from "memfs";
-import { dirname, extname, normalize, join } from "pathe";
-
 import type { VirtualDirectory, VirtualFile } from "../types";
+import { dirname, extname, normalize } from "../utils/path";
 
 import type { JsonValue } from "./json-types";
 
 export class VirtualFileSystem {
-  private _fs: ReturnType<typeof memfs>["fs"];
-  private _vol: ReturnType<typeof memfs>["vol"];
-  private _sourcePathMap: Map<string, string> = new Map();
-
-  constructor() {
-    const { fs, vol } = memfs();
-    this._fs = fs;
-    this._vol = vol;
-  }
+  private _files = new Map<string, string>();
+  private _directories = new Set<string>(["/"]);
+  private _sourcePathMap = new Map<string, string>();
 
   writeFile(filePath: string, content: string, sourcePath?: string): void {
     const path = this.normalizePath(filePath);
-    const dir = dirname(path);
-    if (dir && dir !== "/" && dir !== ".") {
-      this._fs.mkdirSync(dir, { recursive: true });
-    }
-    this._fs.writeFileSync(path, content, { encoding: "utf-8" });
+    this.ensureDirectory(dirname(path));
+    this._files.set(path, content);
     if (sourcePath) {
       this._sourcePathMap.set(path, sourcePath);
     }
   }
 
   readFile(filePath: string): string | undefined {
-    try {
-      return this._fs.readFileSync(this.normalizePath(filePath), "utf-8") as string;
-    } catch {
-      return undefined;
-    }
+    return this._files.get(this.normalizePath(filePath));
   }
 
   exists(path: string): boolean {
-    try {
-      this._fs.statSync(this.normalizePath(path));
-      return true;
-    } catch {
-      return false;
-    }
+    const normalized = this.normalizePath(path);
+    return this._files.has(normalized) || this._directories.has(normalized);
   }
 
   fileExists(filePath: string): boolean {
-    try {
-      return this._fs.statSync(this.normalizePath(filePath)).isFile();
-    } catch {
-      return false;
-    }
+    return this._files.has(this.normalizePath(filePath));
   }
 
   directoryExists(dirPath: string): boolean {
-    try {
-      return this._fs.statSync(this.normalizePath(dirPath)).isDirectory();
-    } catch {
-      return false;
-    }
+    return this._directories.has(this.normalizePath(dirPath));
   }
 
   mkdir(dirPath: string): void {
-    this._fs.mkdirSync(this.normalizePath(dirPath), { recursive: true });
+    const normalized = this.normalizePath(dirPath);
+    if (this._files.has(normalized)) {
+      throw new Error(`Cannot create directory at file path: ${normalized}`);
+    }
+    this.ensureDirectory(normalized);
   }
 
   deleteFile(filePath: string): boolean {
-    try {
-      this._fs.unlinkSync(this.normalizePath(filePath));
-      return true;
-    } catch {
+    const normalized = this.normalizePath(filePath);
+    if (!this._files.delete(normalized)) {
       return false;
     }
+    this._sourcePathMap.delete(normalized);
+    return true;
   }
 
   listDir(dirPath: string): string[] {
-    try {
-      return (this._fs.readdirSync(this.normalizePath(dirPath) || "/") as string[]).sort();
-    } catch {
+    const normalized = this.normalizePath(dirPath || "/");
+    if (!this._directories.has(normalized)) {
       return [];
     }
+
+    const prefix = normalized === "/" ? "/" : `${normalized}/`;
+    const children = new Set<string>();
+
+    for (const filePath of this._files.keys()) {
+      if (!filePath.startsWith(prefix)) continue;
+      const rest = filePath.slice(prefix.length);
+      const slash = rest.indexOf("/");
+      if (slash === -1) children.add(rest);
+    }
+
+    for (const directory of this._directories) {
+      if (directory === "/" || !directory.startsWith(prefix)) continue;
+      const rest = directory.slice(prefix.length);
+      const slash = rest.indexOf("/");
+      if (slash === -1) children.add(rest);
+    }
+
+    return [...children].sort();
   }
 
   readJson<T = unknown>(filePath: string): T | undefined {
@@ -99,92 +92,82 @@ export class VirtualFileSystem {
   }
 
   getAllFiles(): string[] {
-    const files: string[] = [];
-    this.walkDir("/", files, true);
-    return files.sort();
+    return [...this._files.keys()].map((path) => path.slice(1)).sort();
   }
 
   getAllDirectories(): string[] {
-    const dirs: string[] = [];
-    this.walkDir("/", dirs, false);
-    return dirs.filter((d) => d !== "/").sort();
+    return [...this._directories]
+      .filter((path) => path !== "/")
+      .map((path) => path.slice(1))
+      .sort();
   }
 
   getFileCount(): number {
-    return this.getAllFiles().length;
+    return this._files.size;
   }
 
   getDirectoryCount(): number {
-    return this.getAllDirectories().length;
+    return this._directories.size - 1;
   }
 
   toTree(rootName = "project"): VirtualDirectory {
     const root: VirtualDirectory = { type: "directory", path: "", name: rootName, children: [] };
-    this.buildTree("/", root);
+    const directoryNodes = new Map<string, VirtualDirectory>([["", root]]);
+
+    const sortedDirectories = [...this._directories].filter((path) => path !== "/").sort();
+    for (const dirPath of sortedDirectories) {
+      const relativePath = dirPath.slice(1);
+      const parentPath = dirname(relativePath);
+      const parentKey = parentPath === "." ? "" : parentPath;
+      const name = relativePath.slice(relativePath.lastIndexOf("/") + 1);
+      const node: VirtualDirectory = {
+        type: "directory",
+        path: relativePath,
+        name,
+        children: [],
+      };
+      directoryNodes.get(parentKey)?.children.push(node);
+      directoryNodes.set(relativePath, node);
+    }
+
+    for (const [filePath, content] of this._files) {
+      const relativePath = filePath.slice(1);
+      const lastSlash = relativePath.lastIndexOf("/");
+      const parentKey = lastSlash === -1 ? "" : relativePath.slice(0, lastSlash);
+      const name = relativePath.slice(lastSlash + 1);
+      const node: VirtualFile = {
+        type: "file",
+        path: relativePath,
+        name,
+        content,
+        extension: extname(name).slice(1),
+      };
+      const sourcePath = this._sourcePathMap.get(filePath);
+      if (sourcePath) {
+        node.sourcePath = sourcePath;
+      }
+      directoryNodes.get(parentKey)?.children.push(node);
+    }
+
     this.sortChildren(root);
     return root;
   }
 
   clear(): void {
-    const { fs, vol } = memfs();
-    this._fs = fs;
-    this._vol = vol;
+    this._files.clear();
+    this._directories = new Set(["/"]);
     this._sourcePathMap.clear();
   }
 
-  getVolume() {
-    return this._vol;
-  }
-  getFs() {
-    return this._fs;
-  }
+  private ensureDirectory(dirPath: string): void {
+    const normalized = this.normalizePath(dirPath);
+    if (normalized === "/") return;
 
-  private walkDir(dir: string, results: string[], filesOnly: boolean): void {
-    try {
-      for (const entry of this._fs.readdirSync(dir, { withFileTypes: true }) as Dirent[]) {
-        const fullPath = join(dir, entry.name);
-        const relativePath = fullPath.replace(/^\//, "");
-        if (entry.isDirectory()) {
-          if (!filesOnly) results.push(relativePath);
-          this.walkDir(fullPath, results, filesOnly);
-        } else if (entry.isFile() && filesOnly) {
-          results.push(relativePath);
-        }
-      }
-    } catch {}
-  }
-
-  private buildTree(dir: string, parent: VirtualDirectory): void {
-    try {
-      for (const entry of this._fs.readdirSync(dir, { withFileTypes: true }) as Dirent[]) {
-        const fullPath = join(dir, entry.name);
-        const relativePath = fullPath.replace(/^\//, "");
-        if (entry.isDirectory()) {
-          const dirNode: VirtualDirectory = {
-            type: "directory",
-            path: relativePath,
-            name: entry.name,
-            children: [],
-          };
-          parent.children.push(dirNode);
-          this.buildTree(fullPath, dirNode);
-        } else if (entry.isFile()) {
-          const content = this._fs.readFileSync(fullPath, "utf-8") as string;
-          const sourcePath = this._sourcePathMap.get(fullPath);
-          const fileNode: VirtualFile = {
-            type: "file",
-            path: relativePath,
-            name: entry.name,
-            content,
-            extension: extname(entry.name).slice(1),
-          };
-          if (sourcePath) {
-            fileNode.sourcePath = sourcePath;
-          }
-          parent.children.push(fileNode);
-        }
-      }
-    } catch {}
+    let current = "";
+    for (const segment of normalized.slice(1).split("/")) {
+      current += `/${segment}`;
+      this._directories.add(current);
+    }
   }
 
   private sortChildren(node: VirtualDirectory): void {

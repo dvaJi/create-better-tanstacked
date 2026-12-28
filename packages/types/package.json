@@ -39,14 +39,14 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown",
-    "prepublishOnly": "bun run build"
+    "build": "bun run scripts/build.ts",
+    "prepublishOnly": "bun run build",
+    "typecheck": "bun check --no-script"
   },
   "dependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "tsdown": "^0.23.7",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

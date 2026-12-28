@@ -3,11 +3,11 @@ import path from "node:path";
 
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import fs from "fs-extra";
 
 import { create } from "../src/index";
 import { createBtsMcpServer } from "../src/mcp";
 import { readBtsConfig } from "../src/utils/bts-config";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 

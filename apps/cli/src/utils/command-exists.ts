@@ -1,16 +1,16 @@
 import { Result } from "better-result";
-import { $ } from "execa";
+
+import { $ } from "./run-command";
 
 export async function commandExists(command: string): Promise<boolean> {
+  if (process.versions.bun) {
+    return Bun.which(command) !== null;
+  }
+
   const result = await Result.tryPromise({
     try: async () => {
-      const isWindows = process.platform === "win32";
-      if (isWindows) {
-        const execResult = await $({ reject: false })`where ${command}`;
-        return execResult.exitCode === 0;
-      }
-
-      const execResult = await $({ reject: false })`which ${command}`;
+      const lookup = process.platform === "win32" ? "where" : "which";
+      const execResult = await $({ reject: false })`${[lookup, command]}`;
       return execResult.exitCode === 0;
     },
     catch: () => false,

@@ -2,17 +2,17 @@ import path from "node:path";
 
 import { isCancel, select } from "@clack/prompts";
 import { Result } from "better-result";
-import { $ } from "execa";
-import fs from "fs-extra";
-import pc from "picocolors";
 import { z } from "zod";
 
 import { DbSetupModeSchema } from "../../types";
 import type { PackageManager, ProjectConfig } from "../../types";
+import pc from "../../utils/colors";
 import { isSilent } from "../../utils/context";
 import { addEnvVariablesToFile, type EnvVariable } from "../../utils/env-utils";
 import { DatabaseSetupError, UserCancelledError, userCancelled } from "../../utils/errors";
+import fs from "../../utils/fs";
 import { getPackageRunnerPrefix } from "../../utils/package-runner";
+import { $ } from "../../utils/run-command";
 import { cliLog, createSpinner } from "../../utils/terminal-output";
 import {
   type DatabaseSetupCliOptions,
