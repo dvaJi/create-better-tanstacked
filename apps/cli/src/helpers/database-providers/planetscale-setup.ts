@@ -1,11 +1,11 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 
 import type { ProjectConfig } from "../../types";
 import { addEnvVariablesToFile, type EnvVariable } from "../../utils/env-utils";
 import { DatabaseSetupError } from "../../utils/errors";
+import fs from "../../utils/fs";
 
 export async function setupPlanetScale(
   config: ProjectConfig,

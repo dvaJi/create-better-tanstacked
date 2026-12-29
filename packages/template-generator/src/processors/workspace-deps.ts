@@ -2,6 +2,7 @@ import type { ProjectConfig } from "@better-t-stack/types";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { addPackageDependency, type AvailableDependencies } from "../utils/add-deps";
+import { usesBunServerBundler } from "../utils/bun-server-build";
 
 export function processWorkspaceDeps(vfs: VirtualFileSystem, config: ProjectConfig): void {
   const { projectName, packageManager, runtime, backend, database, auth, api } = config;
@@ -74,11 +75,14 @@ export function processWorkspaceDeps(vfs: VirtualFileSystem, config: ProjectConf
     if (api !== "none" && packages.api) serverDeps[`@${projectName}/api`] = workspaceVersion;
     if (auth !== "none" && packages.auth) serverDeps[`@${projectName}/auth`] = workspaceVersion;
     if (database !== "none" && packages.db) serverDeps[`@${projectName}/db`] = workspaceVersion;
+    const serverDevDeps: AvailableDependencies[] = usesBunServerBundler(config)
+      ? ["typescript"]
+      : ["typescript", "tsdown"];
     addPackageDependency({
       vfs,
       packagePath: "apps/server/package.json",
       dependencies: commonDeps,
-      devDependencies: ["typescript", "tsdown"],
+      devDependencies: serverDevDeps,
       customDependencies: serverDeps,
       customDevDependencies: configDep,
     });

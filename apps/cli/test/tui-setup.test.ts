@@ -1,11 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
-import fs from "fs-extra";
-
 import { postProcessTuiWorkspace, resolveTuiTemplate } from "../src/helpers/addons/tui-setup";
 import type { ProjectConfig } from "../src/types";
 import { runWithContextAsync } from "../src/utils/context";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 

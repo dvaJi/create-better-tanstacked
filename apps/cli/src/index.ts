@@ -1,7 +1,6 @@
 import { getAllJsonSchemas } from "@better-t-stack/types/json-schema";
-import { os } from "@orpc/server";
 import { Result } from "better-result";
-import { createCli, type TrpcCli, type TrpcCliMeta } from "trpc-cli";
+import { createCli, os, type TrpcCli } from "trpc-cli";
 import z from "zod";
 
 import { historyHandler } from "./commands/history";
@@ -106,7 +105,7 @@ const CreateVirtualInputSchema = ProjectConfigSchema.omit({
 
 export type SchemaName = z.infer<typeof SchemaNameSchema>;
 
-const command = os.$meta<TrpcCliMeta>({});
+const command = os;
 
 function getCliSchemaJson(): unknown {
   return createCli({

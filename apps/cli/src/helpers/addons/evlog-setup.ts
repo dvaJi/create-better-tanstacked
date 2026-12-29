@@ -1,10 +1,10 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 
 import type { Backend, ProjectConfig } from "../../types";
 import { AddonSetupError } from "../../utils/errors";
+import fs from "../../utils/fs";
 
 type EvlogBackend = Extract<Backend, "hono" | "elysia">;
 

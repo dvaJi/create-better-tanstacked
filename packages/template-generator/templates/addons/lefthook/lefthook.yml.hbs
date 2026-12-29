@@ -11,6 +11,13 @@ pre-commit:
     - name: oxfmt
       run: {{packageManager}} oxfmt --write {staged_files}
       stage_fixed: true
+{{else if (includes addons "bun-tools")}}
+    - name: bun-lint
+      run: bun lint --no-script --fix {staged_files}
+      stage_fixed: true
+    - name: bun-fmt
+      run: bun fmt --no-script {staged_files}
+      stage_fixed: true
 {{else if (includes addons "vite-plus")}}
     - name: vite-plus
       run: {{packageManager}} vp staged

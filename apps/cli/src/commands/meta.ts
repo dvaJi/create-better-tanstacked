@@ -1,7 +1,7 @@
 import { intro, log } from "@clack/prompts";
 import { Result } from "better-result";
-import pc from "picocolors";
 
+import pc from "../utils/colors";
 import { displayError } from "../utils/errors";
 import { openUrl } from "../utils/open-url";
 import { renderTitle } from "../utils/render-title";

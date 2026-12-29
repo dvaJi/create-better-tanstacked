@@ -1,8 +1,8 @@
 import { box, log, outro, spinner } from "@clack/prompts";
 import { Result } from "better-result";
-import pc from "picocolors";
 import z from "zod";
 
+import pc from "./colors";
 import { CLIError } from "./errors";
 
 export const SPONSORS_JSON_URL = "https://sponsors.better-t-stack.dev/sponsors.json";

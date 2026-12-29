@@ -11,5 +11,12 @@ export const getPayment = createServerFn({ method: "GET" })
                 headers: getRequestHeaders()
             }
         });
-        return customerState;
+        return {
+            active_subscriptions:
+                customerState?.active_subscriptions.map(({ id, product_id, status }) => ({
+                    id,
+                    product_id,
+                    status
+                })) ?? []
+        };
     });

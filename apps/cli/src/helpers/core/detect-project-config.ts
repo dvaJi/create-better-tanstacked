@@ -1,10 +1,10 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 import z from "zod";
 
 import { readBtsConfig } from "../../utils/bts-config";
+import fs from "../../utils/fs";
 
 const packageIdentitySchema = z.object({ name: z.string().optional() });
 

@@ -6,6 +6,7 @@ import { AddonSetupError, UserCancelledError } from "../../utils/errors";
 import { runOptionalStep } from "../../utils/optional-step";
 import { cliLog } from "../../utils/terminal-output";
 
+import { setupBunTools } from "./bun-tools-setup";
 import { setupEvlog } from "./evlog-setup";
 import { setupFumadocs } from "./fumadocs-setup";
 import { setupMcp } from "./mcp-setup";
@@ -56,6 +57,10 @@ export async function setupAddons(config: ProjectConfig): Promise<void> {
 
   if (addons.includes("evlog") || addons.includes("axiom")) {
     await runSetup(() => setupEvlog(config));
+  }
+
+  if (addons.includes("bun-tools")) {
+    await runSetup(() => setupBunTools(projectDir));
   }
 
   if (addons.includes("errordx")) {

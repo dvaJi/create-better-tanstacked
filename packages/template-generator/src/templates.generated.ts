@@ -49,10 +49,10 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "concurrently": "^10.0.7",
-    "electrobun": "^2.0.7",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "concurrently": "^10.1.0",
+    "electrobun": "^2.0.8",
+    "typescript": "^7.1.2"
   }
 }
 `],
@@ -134,6 +134,13 @@ pre-commit:
       stage_fixed: true
     - name: oxfmt
       run: {{packageManager}} oxfmt --write {staged_files}
+      stage_fixed: true
+{{else if (includes addons "bun-tools")}}
+    - name: bun-lint
+      run: bun lint --no-script --fix {staged_files}
+      stage_fixed: true
+    - name: bun-fmt
+      run: bun fmt --no-script {staged_files}
       stage_fixed: true
 {{else if (includes addons "vite-plus")}}
     - name: vite-plus
@@ -257,7 +264,7 @@ export const Route = createFileRoute("/api/chat")({
         const { messages, threadId, runId } = await chatParamsFromRequest(request);
 
         const stream = chat({
-          adapter: openaiText("gpt-5.6"),
+          adapter: openaiText("gpt-5.6-sol"),
           messages,
           threadId,
           runId,
@@ -282,8 +289,10 @@ export const Route = createFileRoute("/chat")({
 
 function ChatRoute() {
   const [input, setInput] = useState("");
+  const [threadId] = useState(() => crypto.randomUUID());
   const { messages, sendMessage, isLoading, stop } = useChat({
     connection: fetchServerSentEvents("/api/chat"),
+    threadId,
   });
 
   return (
@@ -378,9 +387,9 @@ function ChartsRoute() {
   );
 }
 `],
-  ["addons/tanstack-db/apps/web/src/lib/project-collection.ts.hbs", `import { QueryClient } from "@tanstack/react-query";
-import { collectionOptions, DbClient } from "@tanstack/react-db";
+  ["addons/tanstack-db/apps/web/src/lib/project-collection.ts.hbs", `import { createCollection } from "@tanstack/react-db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
+import { QueryClient } from "@tanstack/react-query";
 
 export type Project = {
   id: string;
@@ -396,44 +405,35 @@ const seedProjects: Project[] = [
   { id: "4", name: "Virtual lists", status: "active", score: 88 },
 ];
 
-export function createDbClient() {
-  return new DbClient({ queryClient: new QueryClient() });
-}
+const queryClient = new QueryClient();
 
-export const projectCollection = collectionOptions("projects", (client) =>
+export const projectCollection = createCollection(
   queryCollectionOptions({
     id: "projects",
     queryKey: ["projects"],
-    queryClient: client.requireDependency<QueryClient>("queryClient"),
+    queryClient,
     queryFn: async () => seedProjects,
     getKey: (project: Project) => project.id,
   }),
 );
 `],
-  ["addons/tanstack-db/apps/web/src/routes/db.tsx.hbs", `import { DbProvider, useDbClient, useLiveQuery } from "@tanstack/react-db";
+  ["addons/tanstack-db/apps/web/src/routes/db.tsx.hbs", `import { useLiveQuery } from "@tanstack/react-db";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 
-import { createDbClient, projectCollection } from "@/lib/project-collection";
+import { projectCollection } from "@/lib/project-collection";
 
 export const Route = createFileRoute("/db")({
+  ssr: false,
+  loader: async () => {
+    await projectCollection.preload();
+    return null;
+  },
   component: DbRoute,
 });
 
 function DbRoute() {
-  const [client] = useState(createDbClient);
-
-  return (
-    <DbProvider client={client}>
-      <ProjectList />
-    </DbProvider>
-  );
-}
-
-function ProjectList() {
-  const collection = useDbClient().collection(projectCollection);
   const { data: projects } = useLiveQuery({
-    query: (q) => q.from({ project: collection }),
+    query: (q) => q.from({ project: projectCollection }),
   });
 
   return (
@@ -1058,7 +1058,9 @@ export type AppRouter = typeof appRouter;
     "declaration": true,
     "declarationMap": true,
     "emitDeclarationOnly": true,
-    "outDir": "dist"
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src"
   },
   "include": ["src/**/*.ts"],
   "references": [{{#if (ne database "none")}}{ "path": "../db" }{{#if (eq auth "better-auth")}},{{/if}}{{/if}}
@@ -2911,7 +2913,9 @@ export type Session = ReturnType<typeof createAuth>["$Infer"]["Session"];
     "declaration": true,
     "declarationMap": true,
     "emitDeclarationOnly": true,
-    "outDir": "dist"
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src"
   },
   "include": ["src/**/*.ts"],
   "references": [{{#if (ne database "none")}}{ "path": "../db" }{{/if}}]
@@ -5170,7 +5174,7 @@ export default defineSchema({
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "@types/node": "^26.6.7"
+    "@types/node": "^26.6.12"
   },
   "dependencies": {}
 }
@@ -5231,14 +5235,46 @@ lerna-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 `],
+  ["backend/server/base/build.mjs.hbs", `import { readFile, rm } from "node:fs/promises";
+
+const packageJson = JSON.parse(await readFile("package.json", "utf8"));
+const workspaceScope = "@{{projectName}}/";
+const dependencies = Object.keys(packageJson.dependencies ?? {}).filter(
+  (name) => !name.startsWith(workspaceScope),
+);
+const external = dependencies.flatMap((name) => [name, \`\${name}/*\`]);
+{{#if (eq runtime "workers")}}
+external.push("cloudflare:workers");
+external.push("node:*");
+{{/if}}
+
+await rm("dist", { recursive: true, force: true });
+
+const build = await Bun.build({
+  entrypoints: ["./src/index.ts"],
+  outdir: "./dist",
+  target: "{{#if (eq runtime "bun")}}bun{{else if (eq runtime "workers")}}browser{{else}}node{{/if}}",
+  format: "esm",
+  naming: { entry: "[dir]/[name].mjs" },
+  external,
+  throw: false,
+});
+
+if (!build.success) {
+  for (const log of build.logs) console.error(log);
+  process.exit(1);
+}
+`],
   ["backend/server/base/package.json.hbs", `{
 	"name": "server",
 	"main": "src/index.ts",
 	"type": "module",
 	"scripts": {
-		"build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsdown",
-		"check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit",
-		"compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server"
+{{#if (and (ne runtime "workers") (or (eq runtime "bun") (eq packageManager "bun")))}}
+		"compile": "bun compile --no-script --no-compile-autoload-dotenv --sourcemap=external ./src/index.ts --outfile server",
+{{/if}}
+		"build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}{{#if (and (eq packageManager "bun") (or (eq runtime "bun") (eq runtime "node") (eq runtime "workers")))}}bun run build.mjs{{else}}tsdown{{/if}}",
+		"check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
 	},
 	"dependencies": {},
 	{{#if (eq dbSetup 'supabase')}}
@@ -6183,7 +6219,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19-alpine
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -6281,7 +6317,9 @@ export type DatabaseConfig = {
     "declaration": true,
     "declarationMap": true,
     "emitDeclarationOnly": true,
-    "outDir": "dist"
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src"
   },
   "include": ["src/**/*.ts"{{#if (eq orm "prisma")}}, "prisma/generated/**/*.ts"{{/if}}],
   "references": []
@@ -6327,9 +6365,9 @@ export default defineConfig({
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
-import { drizzle } from "drizzle-orm/planetscale-serverless";
+import { drizzle, type PlanetScaleDatabase } from "drizzle-orm/planetscale-serverless";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): PlanetScaleDatabase<typeof relations> {
 	return drizzle({
 		connection: {
 			host: env.DATABASE_HOST,
@@ -6340,9 +6378,9 @@ export function createDb(env: DatabaseConfig) {
 	});
 }
 {{else}}
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): MySql2Database<typeof relations> {
 	return drizzle({
 		connection: {
 			uri: env.DATABASE_URL,
@@ -6358,9 +6396,9 @@ export function createDb(env: DatabaseConfig) {
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
-import { drizzle } from "drizzle-orm/planetscale-serverless";
+import { drizzle, type PlanetScaleDatabase } from "drizzle-orm/planetscale-serverless";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): PlanetScaleDatabase<typeof relations> {
 	return drizzle({
 		connection: {
 			host: env.DATABASE_HOST,
@@ -6371,9 +6409,9 @@ export function createDb(env: DatabaseConfig) {
 	});
 }
 {{else}}
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): MySql2Database<typeof relations> {
 	return drizzle({
 		connection: {
 			uri: env.DATABASE_URL,
@@ -6408,29 +6446,29 @@ import { relations } from "./relations";
 
 {{#if (eq dbSetup "neon")}}
 import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
+import { drizzle, type NeonHttpDatabase } from 'drizzle-orm/neon-http';
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): NeonHttpDatabase<typeof relations> {
 	const sql = neon(env.DATABASE_URL);
 	return drizzle({ client: sql, relations });
 }
 {{else}}
 {{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
-import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from "postgres";
-{{else}}
-import { drizzle } from "drizzle-orm/node-postgres";
-{{/if}}
 
-export function createDb(env: DatabaseConfig) {
-{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+export function createDb(env: DatabaseConfig): PostgresJsDatabase<typeof relations> {
 	const client = postgres(env.DATABASE_URL, { max: 1 });
 
 	return drizzle({ client, relations });
-{{else}}
-	return drizzle(env.DATABASE_URL, { relations });
-{{/if}}
 }
+{{else}}
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+
+export function createDb(env: DatabaseConfig): NodePgDatabase<typeof relations> {
+	return drizzle(env.DATABASE_URL, { relations });
+}
+{{/if}}
 {{/if}}
 
 {{/if}}
@@ -6440,17 +6478,17 @@ import { relations } from "./relations";
 
 {{#if (eq dbSetup "neon")}}
 import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
+import { drizzle, type NeonHttpDatabase } from 'drizzle-orm/neon-http';
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): NeonHttpDatabase<typeof relations> {
 	const sql = neon(env.DATABASE_URL || "");
 	return drizzle({ client: sql, relations });
 }
 {{else}}
-import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from "postgres";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): PostgresJsDatabase<typeof relations> {
 	const client = postgres(env.DATABASE_URL || "", { max: 1 });
 
 	return drizzle({ client, relations });
@@ -6487,17 +6525,17 @@ export default defineConfig({
   ["db/drizzle/sqlite/src/index.ts.hbs", `import type { DatabaseConfig } from "./config";
 {{#if (eq dbSetup "d1")}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/d1";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): DrizzleD1Database<typeof relations> {
 	return drizzle(env.DB, { relations });
 }
 {{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): LibSQLDatabase<typeof relations> {
 	const client = createClient({
 		url: env.DATABASE_URL,
 {{#if (eq dbSetup "turso")}}
@@ -6510,10 +6548,10 @@ export function createDb(env: DatabaseConfig) {
 
 {{else if (eq runtime "workers")}}
 import { relations } from "./relations";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
 
-export function createDb(env: DatabaseConfig) {
+export function createDb(env: DatabaseConfig): LibSQLDatabase<typeof relations> {
 	const client = createClient({
 		url: env.DATABASE_URL || "",
 {{#if (eq dbSetup "turso")}}
@@ -9837,24 +9875,24 @@ declare module "cloudflare:workers" {
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-router": "^1.170.46",
-		"lucide-react": "^1.79.0",
+		"@tanstack/react-router": "^1.172.1",
+		"lucide-react": "^1.96.0",
         "next-themes": "^0.4.6",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.4",
-		"@tanstack/router-plugin": "^1.169.0",
-		"@types/node": "^26.6.7",
-		"@types/react": "^19.3.1",
+		"@tanstack/react-router-devtools": "^1.167.7",
+		"@tanstack/router-plugin": "^1.170.3",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.0",
-		"oxc-transform-react": "^0.158.0",
-		"postcss": "^8.5.33",
+		"@vitejs/plugin-react": "^6.4.0",
+		"oxc-transform-react": "^0.164.0",
+		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.3.8"
+		"vite": "^8.4.6"
 	}
 }
 `],
@@ -10254,6 +10292,7 @@ function HomeComponent() {
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "skipLibCheck": true,
+    "noEmit": true,
     "types": ["vite/client"],
     "rootDirs": ["."],
     "paths": {
@@ -10304,10 +10343,10 @@ export default defineConfig({
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.4",
-    "@tanstack/react-router": "^1.170.46",
-    "@tanstack/react-start": "^1.169.7",
-    "lucide-react": "^1.79.0",
+    "@tanstack/react-query": "^5.109.0",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -10315,15 +10354,15 @@ export default defineConfig({
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.4",
+    "@tanstack/react-router-devtools": "^1.167.7",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.1",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "oxc-transform-react": "^0.158.0",
-    "jsdom": "^31.0.1",
-    "vite": "^8.3.8",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxc-transform-react": "^0.164.0",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.6",
     "web-vitals": "^6.2.3"
   }
 }
@@ -11151,6 +11190,7 @@ export default function Loader() {
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
+    "noEmit": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -11224,22 +11264,22 @@ export default function Loader() {
     "./postcss.config": "./postcss.config.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
-    "@fontsource-variable/inter": "^5.3.0",
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/inter": "^6.0.1",
     "@shadcn/react": "^0.3.1",
-    "shadcn": "^4.23.0",
+    "shadcn": "^4.24.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
-    "tw-animate-css": "^1.4.0"
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/react": "^19.3.1",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5"
   },
@@ -13070,7 +13110,14 @@ export const getPayment = createServerFn({ method: "GET" })
                 headers: getRequestHeaders()
             }
         });
-        return customerState;
+        return {
+            active_subscriptions:
+                customerState?.active_subscriptions.map(({ id, product_id, status }) => ({
+                    id,
+                    product_id,
+                    status
+                })) ?? []
+        };
     });
 `],
   ["payments/polar/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
@@ -13095,4 +13142,4 @@ function SuccessPage() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 245;
+export const TEMPLATE_COUNT = 246;

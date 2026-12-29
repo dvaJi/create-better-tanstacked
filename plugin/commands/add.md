@@ -1,6 +1,6 @@
 ---
 description: Add addons/features (PWA, Tauri, docs, linters, task runners, MCP, …) to an existing Better-T-Stack project via the Better-T-Stack MCP server.
-argument-hint: "<addons to add, e.g. pwa oxlint turborepo>"
+argument-hint: "<addons to add, e.g. pwa oxlint bun-tools turborepo>"
 ---
 
 # Add addons to a Better-T-Stack project

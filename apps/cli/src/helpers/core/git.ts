@@ -1,8 +1,8 @@
 import { Result } from "better-result";
-import { $ } from "execa";
-import pc from "picocolors";
 
+import pc from "../../utils/colors";
 import { ProjectCreationError } from "../../utils/errors";
+import { $ } from "../../utils/run-command";
 import { cliLog } from "../../utils/terminal-output";
 
 export async function initializeGit(

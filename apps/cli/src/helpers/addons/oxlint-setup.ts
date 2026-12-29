@@ -1,10 +1,10 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import fs from "fs-extra";
 
 import { addPackageDependency } from "../../utils/add-package-deps";
 import { AddonSetupError } from "../../utils/errors";
+import fs from "../../utils/fs";
 import { OXFMT_CONFIG, OXLINT_CONFIG } from "../../utils/ox-config-defaults";
 import { createSpinner } from "../../utils/terminal-output";
 

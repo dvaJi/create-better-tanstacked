@@ -16,18 +16,18 @@ import {
 import { writeTree } from "@better-t-stack/template-generator/fs-writer";
 import { intro, log, outro } from "@clack/prompts";
 import { Result } from "better-result";
-import fs from "fs-extra";
-import pc from "picocolors";
 import z from "zod";
 
 import { getAddonsToAdd } from "../../prompts/addons";
 import type { AddInput, Addons, AddonOptions, AnalyticsMode, ProjectConfig } from "../../types";
 import { updateBtsConfig } from "../../utils/bts-config";
+import pc from "../../utils/colors";
 import { TASK_RUNNER_ADDONS, validateAddonsAgainstConfig } from "../../utils/compatibility-rules";
 import { isSilent, resolveInvocationMode, runWithContextAsync } from "../../utils/context";
 import { errorClass, failureStage, reportDiagnostic, scrubReason } from "../../utils/diagnostics";
 import { formatConfigValue } from "../../utils/display-config";
 import { CLIError, UserCancelledError, displayError } from "../../utils/errors";
+import fs from "../../utils/fs";
 import { validateAgentSafePathInput } from "../../utils/input-hardening";
 import { beginInterruptibleScope, endInterruptibleScope } from "../../utils/interrupt";
 import { renderTitle } from "../../utils/render-title";
@@ -71,7 +71,11 @@ const ADD_PACKAGE_JSON_PATHS = [
 const ADD_TEXT_FILE_PATHS = ["pnpm-workspace.yaml", "apps/web/vite.config.ts", "lefthook.yml"];
 
 const HOOK_ADDONS = ["lefthook"] as const satisfies readonly Addons[];
-const HOOK_LINTER_ADDONS = ["oxlint", "vite-plus"] as const satisfies readonly Addons[];
+const HOOK_LINTER_ADDONS = [
+  "oxlint",
+  "bun-tools",
+  "vite-plus",
+] as const satisfies readonly Addons[];
 const fileExistsErrorSchema = z.object({ code: z.literal("EEXIST") });
 const configPackageScopeSchema = z
   .object({

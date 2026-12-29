@@ -58,7 +58,7 @@ This repository is organized as a monorepo containing:
    bun dev
    ```
 
-   This runs tsdown build in watch mode, automatically rebuilding on changes.
+   This runs the Bun bundler in watch mode, automatically rebuilding on changes.
 
 4. **Test the CLI**
    Now go to anywhere else in your system (maybe like a test folder) and run:
@@ -123,7 +123,7 @@ cd apps/cli
 bun dev
 bun run test
 
-# Lint and format files (from root, uses oxlint and oxfmt)
+# Lint and format files (from root, uses bun fmt and bun lint)
 bun run check
 ```
 

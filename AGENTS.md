@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repo is a Bun + Turborepo monorepo.
+This repo is a Bun + Turborepo monorepo (Bun 1.5.0).
 
 - `apps/cli`: published CLI (`create-better-tanstacked`), with source in `apps/cli/src` and tests in `apps/cli/test`.
 - `packages/template-generator`: template generation engine used by the CLI.
@@ -16,14 +16,16 @@ This repo is a Bun + Turborepo monorepo.
 - `bun dev:cli`: watch-build CLI package.
 - `bun build`: build all packages through Turbo.
 - `bun build:cli`: build only the CLI target.
-- `bun run check`: format + lint (`oxfmt . && oxlint .`).
+- `bun compile:cli`: AOT-compile the CLI to `apps/cli/.compile` with Bun (`bun run cli` uses the cached binary in interactive terminals).
+- `bun run check`: format + lint (built-in `bun fmt --check` + `bun lint --no-script`, which read `.oxfmtrc.json`/`.oxlintrc.json`).
+- `bun run typecheck`: type-check all workspace packages with Bun's built-in checker.
 - `cd apps/cli && bun run test`: run CLI tests.
 
 ## Coding Style & Naming Conventions
 
 - Language: TypeScript (strict mode enabled across projects).
 - Modules: ESM-first (`"type": "module"` where applicable).
-- Formatting/linting: `oxfmt` and `oxlint`; run `bun run check` before committing.
+- Formatting/linting: built-in `bun fmt` and `bun lint` (replacing the former `oxfmt`/`oxlint` packages); run `bun run check` before committing.
 - File naming: prefer kebab-case files (for example `database-setup.ts`).
 - Symbols: `camelCase` for functions/variables, `PascalCase` for types/components.
 - Keep feature logic near domain folders (`helpers`, `utils`, `template-handlers`).

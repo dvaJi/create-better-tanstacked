@@ -1,9 +1,9 @@
 import type { ProjectConfig } from "@better-t-stack/types";
-import { dirname, relative } from "pathe";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { processSingleTemplate, type TemplateData } from "../template-handlers/utils";
 import { addPackageDependency } from "../utils/add-deps";
+import { dirname, relative } from "../utils/path";
 
 type Package = {
   scripts?: Record<string, string>;

@@ -3,9 +3,11 @@
 	"main": "src/index.ts",
 	"type": "module",
 	"scripts": {
-		"build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsdown",
-		"check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit",
-		"compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server"
+{{#if (and (ne runtime "workers") (or (eq runtime "bun") (eq packageManager "bun")))}}
+		"compile": "bun compile --no-script --no-compile-autoload-dotenv --sourcemap=external ./src/index.ts --outfile server",
+{{/if}}
+		"build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}{{#if (and (eq packageManager "bun") (or (eq runtime "bun") (eq runtime "node") (eq runtime "workers")))}}bun run build.mjs{{else}}tsdown{{/if}}",
+		"check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
 	},
 	"dependencies": {},
 	{{#if (eq dbSetup 'supabase')}}

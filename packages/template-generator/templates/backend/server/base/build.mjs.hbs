@@ -1,0 +1,29 @@
+import { readFile, rm } from "node:fs/promises";
+
+const packageJson = JSON.parse(await readFile("package.json", "utf8"));
+const workspaceScope = "@{{projectName}}/";
+const dependencies = Object.keys(packageJson.dependencies ?? {}).filter(
+  (name) => !name.startsWith(workspaceScope),
+);
+const external = dependencies.flatMap((name) => [name, `${name}/*`]);
+{{#if (eq runtime "workers")}}
+external.push("cloudflare:workers");
+external.push("node:*");
+{{/if}}
+
+await rm("dist", { recursive: true, force: true });
+
+const build = await Bun.build({
+  entrypoints: ["./src/index.ts"],
+  outdir: "./dist",
+  target: "{{#if (eq runtime "bun")}}bun{{else if (eq runtime "workers")}}browser{{else}}node{{/if}}",
+  format: "esm",
+  naming: { entry: "[dir]/[name].mjs" },
+  external,
+  throw: false,
+});
+
+if (!build.success) {
+  for (const log of build.logs) console.error(log);
+  process.exit(1);
+}

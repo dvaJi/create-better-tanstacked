@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 
-import { createRouterClient } from "@orpc/server";
 import { z } from "zod";
 
 import { router } from "../src/index";
@@ -15,11 +14,13 @@ const cliSchema = z.object({
 });
 const allSchemas = z.object({ cli: cliSchema, schemas: z.record(z.string(), z.unknown()) });
 
-const caller = createRouterClient(router);
+async function callSchema(input: { name: string }) {
+  return router.schema.call(input);
+}
 
 describe("Schema command", () => {
   it("returns full schema payload for 'all'", async () => {
-    const result = allSchemas.parse(await caller.schema({ name: "all" }));
+    const result = allSchemas.parse(await callSchema({ name: "all" }));
 
     expect(result).toHaveProperty("cli");
     expect(result).toHaveProperty("schemas");
@@ -31,14 +32,14 @@ describe("Schema command", () => {
   });
 
   it("returns a specific schema payload", async () => {
-    const result = await caller.schema({ name: "createInput" });
+    const result = await callSchema({ name: "createInput" });
 
     expect(result).toHaveProperty("type", "object");
     expect(result).toHaveProperty("properties");
   });
 
   it("includes agent-focused commands in CLI introspection", async () => {
-    const result = cliSchema.parse(await caller.schema({ name: "cli" }));
+    const result = cliSchema.parse(await callSchema({ name: "cli" }));
     const commandNames = result.commands.map((command) => command.name);
 
     expect(commandNames).toContain("create-json");
@@ -47,7 +48,7 @@ describe("Schema command", () => {
   });
 
   it("describes the post-create launcher option", async () => {
-    const result = cliSchema.parse(await caller.schema({ name: "cli" }));
+    const result = cliSchema.parse(await callSchema({ name: "cli" }));
     const createCommand = result.commands.find((command) => command.name === "create");
     const openOption = createCommand?.options.find((option) => option.name === "open");
 

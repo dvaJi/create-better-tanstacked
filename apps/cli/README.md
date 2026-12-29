@@ -40,21 +40,21 @@ generated commands.
 
 ## Features
 
-| Category                 | Options                                                                                              |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| **TypeScript**           | End-to-end type safety across the generated application                                              |
-| **Frontend**             | TanStack Router, TanStack Start, or none                                                             |
-| **Backend**              | Hono, Elysia, TanStack Start fullstack, or none                                                      |
-| **API Layer**            | tRPC, oRPC, or none                                                                                  |
-| **Runtime**              | Bun, Node.js, Cloudflare Workers, or none                                                            |
-| **Database**             | SQLite, PostgreSQL, or none                                                                          |
-| **ORM**                  | Drizzle or none                                                                                      |
-| **Database Setup**       | Turso, Cloudflare D1, Neon, Supabase, Prisma Postgres, PlanetScale, Docker, or none                  |
-| **Authentication**       | Better Auth, Clerk, or none                                                                          |
-| **Styling**              | Tailwind CSS with a shared shadcn/ui package for React web apps                                      |
-| **Addons**               | PWA, Tauri, Electrobun, Fumadocs, Oxlint, Lefthook, Turborepo, Vite+, evlog, MCP, Skills, or OpenTUI |
-| **Examples**             | Todo app or AI chat interface (Vercel AI SDK)                                                        |
-| **Developer Experience** | Git initialization, package manager choice (npm, pnpm, bun), and automatic dependency installation   |
+| Category                 | Options                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| **TypeScript**           | End-to-end type safety across the generated application                                                         |
+| **Frontend**             | TanStack Router, TanStack Start, or none                                                                        |
+| **Backend**              | Hono, Elysia, TanStack Start fullstack, or none                                                                 |
+| **API Layer**            | tRPC, oRPC, or none                                                                                             |
+| **Runtime**              | Bun, Node.js, Cloudflare Workers, or none                                                                       |
+| **Database**             | SQLite, PostgreSQL, or none                                                                                     |
+| **ORM**                  | Drizzle or none                                                                                                 |
+| **Database Setup**       | Turso, Cloudflare D1, Neon, Supabase, Prisma Postgres, PlanetScale, Docker, or none                             |
+| **Authentication**       | Better Auth, Clerk, or none                                                                                     |
+| **Styling**              | Tailwind CSS with a shared shadcn/ui package for React web apps                                                 |
+| **Addons**               | PWA, Tauri, Electrobun, Fumadocs, Oxlint, Bun Tools, Lefthook, Turborepo, Vite+, evlog, MCP, Skills, or OpenTUI |
+| **Examples**             | Todo app or AI chat interface (Vercel AI SDK)                                                                   |
+| **Developer Experience** | Git initialization, package manager choice (npm, pnpm, bun), and automatic dependency installation              |
 
 ## Usage
 
@@ -71,7 +71,7 @@ Options:
   --auth <provider>               Authentication (better-auth, clerk, none)
   --payments <provider>           Payments provider (polar, none)
   --frontend <type>               Frontend (tanstack-router, tanstack-start, none)
-  --addons <types...>             Additional addons (pwa, tauri, electrobun, lefthook, mcp, turborepo, vite-plus, fumadocs, oxlint, opentui, skills, evlog, tanstack-table, tanstack-charts, tanstack-db, tanstack-ai, errordx, shipboard, webmcp, none)
+  --addons <types...>             Additional addons (pwa, tauri, electrobun, lefthook, mcp, turborepo, vite-plus, fumadocs, oxlint, bun-tools, opentui, skills, evlog, tanstack-table, tanstack-charts, tanstack-db, tanstack-ai, errordx, shipboard, webmcp, none)
   --examples <types...>           Examples to include (todo, ai, none)
   --git                           Initialize git repository
   --no-git                        Skip git initialization

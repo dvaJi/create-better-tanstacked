@@ -1,14 +1,50 @@
 import type { ProjectConfig } from "@better-t-stack/types";
-import {
-  IndentationText,
-  Node,
-  Project,
-  QuoteKind,
-  SyntaxKind,
-  type ObjectLiteralExpression,
-} from "ts-morph";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
+import {
+  appendArrayElement,
+  collectConfigObjectSpans,
+  ensureNamedImport,
+  findMatchingDelimiter,
+  findObjectProperty,
+  hasModuleImport,
+  insertObjectProperty,
+  skipWhitespaceAndComments,
+} from "../utils/source-edit";
+
+function injectPwaPlugin(source: string, objectOpen: number, pwaConfig: string): string {
+  const pluginsProperty = findObjectProperty(source, objectOpen, "plugins");
+
+  if (pluginsProperty === null) {
+    return insertObjectProperty(source, objectOpen, `plugins: [${pwaConfig}]`);
+  }
+
+  if (pluginsProperty.kind === "shorthand") {
+    const replacement = `plugins: [${pluginsProperty.keyName}, ${pwaConfig}]`;
+    return (
+      source.slice(0, pluginsProperty.keyStart) + replacement + source.slice(pluginsProperty.keyEnd)
+    );
+  }
+
+  const pluginExpression = source.slice(pluginsProperty.valueStart, pluginsProperty.valueEnd);
+  if (source[pluginsProperty.valueStart] !== "[") {
+    // Vite accepts nested plugin arrays, promises and falsy plugin options.
+    // Keep the existing expression intact without assuming it is iterable.
+    return (
+      source.slice(0, pluginsProperty.valueStart) +
+      `[${pluginExpression}, ${pwaConfig}]` +
+      source.slice(pluginsProperty.valueEnd)
+    );
+  }
+
+  const arrayOpen = pluginsProperty.valueStart;
+  const arrayClose = findMatchingDelimiter(source, arrayOpen);
+  if (arrayClose === -1) return source;
+
+  const arrayContent = source.slice(arrayOpen + 1, arrayClose);
+  if (/\bVitePWA\s*\(/.test(arrayContent)) return source;
+  return appendArrayElement(source, arrayOpen, pwaConfig);
+}
 
 export function processPwaPlugins(vfs: VirtualFileSystem, config: ProjectConfig): void {
   const { addons, projectName } = config;
@@ -18,48 +54,23 @@ export function processPwaPlugins(vfs: VirtualFileSystem, config: ProjectConfig)
   const viteConfigPath = "apps/web/vite.config.ts";
   if (!vfs.exists(viteConfigPath)) return;
 
-  const content = vfs.readFile(viteConfigPath);
-  const project = new Project({
-    useInMemoryFileSystem: true,
-    manipulationSettings: {
-      indentationText: IndentationText.TwoSpaces,
-      quoteKind: QuoteKind.Double,
-    },
-  });
+  const originalSource = vfs.readFile(viteConfigPath);
+  if (!originalSource) return;
 
-  const sourceFile = project.createSourceFile("vite.config.ts", content);
+  let source = originalSource;
 
-  const hasImport = sourceFile
-    .getImportDeclarations()
-    .some((imp) => imp.getModuleSpecifierValue() === "vite-plugin-pwa");
-
-  if (!hasImport) {
-    sourceFile.addImportDeclaration({
-      namedImports: ["VitePWA"],
-      moduleSpecifier: "vite-plugin-pwa",
-    });
+  if (!hasModuleImport(source, "vite-plugin-pwa")) {
+    source = ensureNamedImport(source, "vite-plugin-pwa", "VitePWA");
   }
 
-  const exportAssignment = sourceFile.getExportAssignment((d) => !d.isExportEquals());
-  if (!exportAssignment) return;
+  const defineConfigMatch = /export\s+default\s+defineConfig\s*\(/.exec(source);
+  if (!defineConfigMatch) return;
 
-  const defineConfigCall = exportAssignment.getExpression();
-  if (
-    !Node.isCallExpression(defineConfigCall) ||
-    defineConfigCall.getExpression().getText() !== "defineConfig"
-  ) {
-    return;
-  }
+  const callOpen = defineConfigMatch.index + defineConfigMatch[0].lastIndexOf("(");
+  const callClose = findMatchingDelimiter(source, callOpen);
+  if (callClose === -1) return;
 
-  let configObject = defineConfigCall.getArguments()[0];
-  if (!configObject) {
-    configObject = defineConfigCall.addArgument("{}");
-  }
-
-  for (const object of getConfigObjects(configObject)) {
-    const pluginsProperty = object.getProperty("plugins");
-
-    const pwaConfig = `VitePWA({
+  const pwaConfig = `VitePWA({
   registerType: "autoUpdate",
   workbox: { globPatterns: ["**/*.{js,css,html,png,svg,ico}"] },
   manifest: {
@@ -72,54 +83,16 @@ export function processPwaPlugins(vfs: VirtualFileSystem, config: ProjectConfig)
   devOptions: { enabled: true },
 })`;
 
-    if (pluginsProperty && Node.isPropertyAssignment(pluginsProperty)) {
-      const initializer = pluginsProperty.getInitializer();
-      if (Node.isArrayLiteralExpression(initializer)) {
-        const hasPwa = initializer.getElements().some((el) => el.getText().startsWith("VitePWA("));
-        if (!hasPwa) {
-          initializer.addElement(pwaConfig);
-        }
-      } else if (initializer) {
-        // Vite accepts nested plugin arrays, promises and falsy plugin options.
-        // Keep the existing expression intact without assuming it is iterable.
-        pluginsProperty.setInitializer(`[${initializer.getText()}, ${pwaConfig}]`);
-      }
-    } else if (pluginsProperty && Node.isShorthandPropertyAssignment(pluginsProperty)) {
-      pluginsProperty.replaceWithText(`plugins: [${pluginsProperty.getName()}, ${pwaConfig}]`);
-    } else if (!pluginsProperty) {
-      object.addPropertyAssignment({
-        name: "plugins",
-        initializer: `[${pwaConfig}]`,
-      });
+  const argumentStart = skipWhitespaceAndComments(source, callOpen + 1, callClose);
+  if (argumentStart >= callClose) {
+    source =
+      source.slice(0, callOpen + 1) + `{ plugins: [${pwaConfig}] }` + source.slice(callClose);
+  } else {
+    const configObjects = collectConfigObjectSpans(source, argumentStart, callClose);
+    for (const configObject of [...configObjects].sort((a, b) => b.open - a.open)) {
+      source = injectPwaPlugin(source, configObject.open, pwaConfig);
     }
   }
 
-  vfs.writeFile(viteConfigPath, sourceFile.getFullText());
-}
-
-// Vite accepts both an object and a callback returning an object. Only inspect
-// returns belonging to the config callback, not nested plugin/helper functions.
-function getConfigObjects(node: Node): ObjectLiteralExpression[] {
-  if (Node.isParenthesizedExpression(node)) return getConfigObjects(node.getExpression());
-  if (Node.isObjectLiteralExpression(node)) return [node];
-  if (Node.isArrowFunction(node) || Node.isFunctionExpression(node)) {
-    const body = node.getBody();
-    if (!Node.isBlock(body)) return getConfigObjects(body);
-    return body
-      .getDescendantsOfKind(SyntaxKind.ReturnStatement)
-      .filter(
-        (statement) =>
-          statement.getFirstAncestor(
-            (ancestor) =>
-              Node.isFunctionLikeDeclaration(ancestor) ||
-              Node.isFunctionExpression(ancestor) ||
-              Node.isArrowFunction(ancestor),
-          ) === node,
-      )
-      .flatMap((statement) => {
-        const expression = statement.getExpression();
-        return expression ? getConfigObjects(expression) : [];
-      });
-  }
-  return [];
+  vfs.writeFile(viteConfigPath, source);
 }

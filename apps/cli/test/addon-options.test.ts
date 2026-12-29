@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import path from "node:path";
 
-import fs from "fs-extra";
-
 import { add, create } from "../src/index";
 import type { AddonOptions } from "../src/types";
 import { readBtsConfig } from "../src/utils/bts-config";
+import fs from "../src/utils/fs";
 
 import { SMOKE_DIR } from "./setup";
 

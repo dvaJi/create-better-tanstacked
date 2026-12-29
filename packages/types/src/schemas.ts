@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { TASK_RUNNER_ADDONS, OBSERVABILITY_ADDONS } from "./compatibility";
+import {
+  TASK_RUNNER_ADDONS,
+  OBSERVABILITY_ADDONS,
+  BUN_TOOLS_CONFLICT_ADDONS,
+} from "./compatibility";
 
 export const DatabaseSchema = z.enum(["none", "sqlite", "postgres"]).describe("Database type");
 
@@ -29,6 +33,7 @@ export const AddonsSchema = z
     "vite-plus",
     "fumadocs",
     "oxlint",
+    "bun-tools",
     "opentui",
     "skills",
     "evlog",
@@ -48,7 +53,7 @@ const AddonsListSchema = z.array(AddonsSchema).superRefine((addons, ctx) => {
   const taskRunners = addons.filter((addon) => TASK_RUNNER_ADDONS.includes(addon));
   if (taskRunners.length > 1) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: "`turborepo` and `vite-plus` cannot be used together",
     });
   }
@@ -56,9 +61,21 @@ const AddonsListSchema = z.array(AddonsSchema).superRefine((addons, ctx) => {
   const observabilityAddons = addons.filter((addon) => OBSERVABILITY_ADDONS.includes(addon));
   if (observabilityAddons.length > 1) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: "`evlog` and `axiom` cannot be used together because Axiom includes evlog",
     });
+  }
+
+  if (addons.includes("bun-tools")) {
+    const conflictingAddons = addons.filter((addon) => BUN_TOOLS_CONFLICT_ADDONS.includes(addon));
+    if (conflictingAddons.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: `\`bun-tools\` cannot be used together with ${conflictingAddons
+          .map((addon) => `\`${addon}\``)
+          .join(", ")}`,
+      });
+    }
   }
 });
 
@@ -515,6 +532,7 @@ export const ADDONS_VALUES = [
   "vite-plus",
   "fumadocs",
   "oxlint",
+  "bun-tools",
   "opentui",
   "skills",
   "evlog",

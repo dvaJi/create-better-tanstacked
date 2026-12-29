@@ -1,7 +1,7 @@
 import { cancel } from "@clack/prompts";
 import { Result, TaggedError } from "better-result";
-import pc from "picocolors";
 
+import pc from "./colors";
 import { cliConsola } from "./terminal-output";
 
 // ============================================================================

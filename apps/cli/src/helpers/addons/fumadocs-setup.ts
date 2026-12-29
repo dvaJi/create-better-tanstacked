@@ -1,8 +1,6 @@
 import path from "node:path";
 
 import { Result } from "better-result";
-import { $ } from "execa";
-import fs from "fs-extra";
 
 import { navigableSelect } from "../../prompts/navigable";
 import { navigableGroup } from "../../prompts/navigable-group";
@@ -11,7 +9,9 @@ import { readBtsConfig } from "../../utils/bts-config";
 import { isNonInteractive } from "../../utils/context";
 import { AddonSetupError, UserCancelledError, userCancelled } from "../../utils/errors";
 import { shouldSkipExternalCommands } from "../../utils/external-commands";
+import fs from "../../utils/fs";
 import { getPackageExecutionArgs } from "../../utils/package-runner";
+import { $ } from "../../utils/run-command";
 import { cliLog, createSpinner } from "../../utils/terminal-output";
 
 type FumadocsTemplate = "tanstack-start" | "tanstack-start-spa";
@@ -41,7 +41,7 @@ function aiChatDisabledForTemplate(template: FumadocsTemplate): boolean {
 }
 
 export function getFumadocsLinter(addons: ProjectConfig["addons"]): FumadocsLinter | undefined {
-  if (addons.includes("oxlint")) return "oxlint";
+  if (addons.includes("oxlint") || addons.includes("bun-tools")) return "oxlint";
   if (addons.includes("vite-plus")) return "oxlint";
 }
 

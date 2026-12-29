@@ -1,5 +1,4 @@
 import { box, log } from "@clack/prompts";
-import pc from "picocolors";
 
 import { isAlchemyDeployTarget, usesAlchemyManagedDatabase, webFrontends } from "../../types";
 import type {
@@ -14,6 +13,7 @@ import type {
   ServerDeploy,
   WebDeploy,
 } from "../../types";
+import pc from "../../utils/colors";
 import { getDockerStatus } from "../../utils/docker-utils";
 import {
   fetchSponsorsQuietly,
@@ -64,7 +64,10 @@ export async function displayPostInstallInstructions(
   const hasVitePlus = addons?.includes("vite-plus");
   const hasVitePlusNativeHooks = hasVitePlus && !hasLefthook;
   const hasGitHooksOrLinting =
-    addons?.includes("lefthook") || addons?.includes("oxlint") || hasVitePlus;
+    addons?.includes("lefthook") ||
+    addons?.includes("oxlint") ||
+    addons?.includes("bun-tools") ||
+    hasVitePlus;
 
   const databaseInstructions =
     database !== "none"

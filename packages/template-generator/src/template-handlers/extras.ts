@@ -1,8 +1,8 @@
 import type { ProjectConfig } from "@better-t-stack/types";
-import { parse, stringify } from "yaml";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { getAllowedDependencyScripts } from "../utils/dependency-scripts";
+import { isYamlMapping, parseYaml, stringifyYaml, type YamlMapping } from "../utils/yaml";
 
 import { type TemplateData, processSingleTemplate } from "./utils";
 
@@ -31,11 +31,13 @@ export async function processExtrasTemplates(
 
 export function processPnpmWorkspaceConfig(vfs: VirtualFileSystem, config: ProjectConfig): void {
   if (config.packageManager !== "pnpm") return;
-  const workspace = parse(vfs.readFile("pnpm-workspace.yaml") ?? "") ?? {};
+  const parsed = parseYaml(vfs.readFile("pnpm-workspace.yaml") ?? "");
+  const workspace: YamlMapping = isYamlMapping(parsed) ? parsed : {};
   workspace.packages ??= ["apps/*", "packages/*"];
   const allowBuilds = getAllowedDependencyScripts(config);
   if (Object.keys(allowBuilds).length) {
-    workspace.allowBuilds = { ...allowBuilds, ...workspace.allowBuilds };
+    const existingAllowBuilds = isYamlMapping(workspace.allowBuilds) ? workspace.allowBuilds : {};
+    workspace.allowBuilds = { ...allowBuilds, ...existingAllowBuilds };
   }
-  vfs.writeFile("pnpm-workspace.yaml", stringify(workspace));
+  vfs.writeFile("pnpm-workspace.yaml", stringifyYaml(workspace));
 }

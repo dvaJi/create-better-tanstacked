@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { add } from "../src/index";
+
 import { expectError, expectSuccess, runCreateTest } from "./test-utils";
 
 function expectParseableTsx(content: string) {
@@ -230,6 +232,111 @@ describe("Addon Configurations", () => {
       expect(main).toContain('import { initWebMcp } from "./lib/webmcp";');
       expect(main).toContain("initWebMcp();");
       expectParseableTsx(main);
+    });
+  });
+
+  describe("Bun Tools Addon", () => {
+    it("configures Bun built-in check, lint, and format without installing Oxc packages", async () => {
+      const result = await runCreateTest({
+        projectName: "bun-tools-standalone",
+        addons: ["bun-tools"],
+      });
+
+      expectSuccess(result);
+      const projectDir = result.projectDir;
+      const packageJson = JSON.parse(await readFile(join(projectDir, "package.json"), "utf8")) as {
+        scripts?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.scripts?.check).toBe(
+        "bun check --no-script && bun lint --no-script && bun fmt --check",
+      );
+      expect(packageJson.scripts?.lint).toBe("bun lint --no-script");
+      expect(packageJson.scripts?.format).toBe("bun fmt");
+      expect(packageJson.scripts?.precheck).toBe("bun run --filter web generate-routes");
+      expect(packageJson.devDependencies?.oxlint).toBeUndefined();
+      expect(packageJson.devDependencies?.oxfmt).toBeUndefined();
+
+      const webPackageJson = JSON.parse(
+        await readFile(join(projectDir, "apps/web/package.json"), "utf8"),
+      ) as {
+        scripts?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      expect(webPackageJson.scripts?.["generate-routes"]).toBe("tsr generate");
+      expect(webPackageJson.devDependencies?.["@tanstack/router-cli"]).toBeDefined();
+
+      expect(existsSync(join(projectDir, ".oxlintrc.json"))).toBe(true);
+      expect(existsSync(join(projectDir, ".oxfmtrc.json"))).toBe(true);
+      const oxfmtConfig = JSON.parse(await readFile(join(projectDir, ".oxfmtrc.json"), "utf8")) as {
+        printWidth?: number;
+        sortImports?: unknown;
+        $schema?: string;
+      };
+      expect(oxfmtConfig.printWidth).toBe(100);
+      expect(oxfmtConfig.sortImports).toBeDefined();
+      expect(oxfmtConfig.$schema).toBeUndefined();
+
+      const tsconfig = await readFile(join(projectDir, "tsconfig.json"), "utf8");
+      expect(tsconfig).toContain('"files": []');
+      expect(tsconfig).toContain('"./apps/web"');
+
+      const readme = await readFile(join(projectDir, "README.md"), "utf8");
+      expect(readme).toContain("Bun Tools");
+      expect(readme).toContain("Bun type checks, lint, and format checks");
+    });
+
+    it("requires the Bun package manager", async () => {
+      const result = await runCreateTest({
+        projectName: "bun-tools-npm-fail",
+        packageManager: "npm",
+        addons: ["bun-tools"],
+      });
+
+      expectError(result, "bun-tools addon requires the bun package manager");
+    });
+
+    it("cannot be combined with Oxlint or Vite+", async () => {
+      for (const conflictingAddon of ["oxlint", "vite-plus"] as const) {
+        const result = await runCreateTest({
+          projectName: `bun-tools-conflict-${conflictingAddon}`,
+          addons: ["bun-tools", conflictingAddon],
+        });
+
+        expectError(result, "bun-tools");
+      }
+    });
+
+    it("wires Bun lint and format into lefthook jobs", async () => {
+      const result = await runCreateTest({
+        projectName: "bun-tools-lefthook",
+        addons: ["bun-tools", "lefthook"],
+      });
+
+      expectSuccess(result);
+      const lefthookConfig = await readFile(join(result.projectDir, "lefthook.yml"), "utf8");
+      expect(lefthookConfig).toContain("bun lint --no-script --fix {staged_files}");
+      expect(lefthookConfig).toContain("bun fmt --no-script {staged_files}");
+    });
+
+    it("can be added to an existing Bun project", async () => {
+      const created = await runCreateTest({ projectName: "bun-tools-add" });
+      expectSuccess(created);
+
+      const added = await add({
+        projectDir: created.projectDir,
+        addons: ["bun-tools"],
+        install: false,
+      });
+
+      expect(added?.success).toBe(true);
+      const packageJson = JSON.parse(
+        await readFile(join(created.projectDir, "package.json"), "utf8"),
+      ) as { scripts?: Record<string, string>; devDependencies?: Record<string, string> };
+      expect(packageJson.scripts?.check).toContain("bun check --no-script");
+      expect(packageJson.devDependencies?.oxlint).toBeUndefined();
+      expect(existsSync(join(created.projectDir, ".oxfmtrc.json"))).toBe(true);
     });
   });
 

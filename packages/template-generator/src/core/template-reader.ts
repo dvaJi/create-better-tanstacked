@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import isBinaryPath from "is-binary-path";
-import { dirname, join } from "pathe";
-import { glob } from "tinyglobby";
+import isBinaryPath from "../utils/is-binary-path";
+import { dirname, join } from "../utils/path";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -43,7 +42,7 @@ export async function loadTemplates(prefix?: string): Promise<Map<string, string
 
   if (!fs.existsSync(searchDir)) return new Map();
 
-  const files = await glob("**/*", { cwd: searchDir, dot: true, onlyFiles: true });
+  const files = await listFilesRecursive(searchDir);
   const templates = new Map<string, string>();
 
   for (const file of files) {
@@ -77,8 +76,27 @@ export async function listTemplates(prefix?: string): Promise<string[]> {
 
   if (!fs.existsSync(searchDir)) return [];
 
-  const files = await glob("**/*", { cwd: searchDir, dot: true, onlyFiles: true });
+  const files = await listFilesRecursive(searchDir);
   return prefix ? files.map((f: string) => `${prefix}/${f}`) : files;
+}
+
+async function listFilesRecursive(rootDir: string): Promise<string[]> {
+  const files: string[] = [];
+
+  async function walk(directory: string, prefix: string): Promise<void> {
+    const entries = await fs.promises.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        await walk(join(directory, entry.name), relativePath);
+      } else if (entry.isFile()) {
+        files.push(relativePath);
+      }
+    }
+  }
+
+  await walk(rootDir, "");
+  return files.sort((left, right) => left.localeCompare(right));
 }
 
 export { isBinaryPath, getTemplatesRoot as TEMPLATES_ROOT };

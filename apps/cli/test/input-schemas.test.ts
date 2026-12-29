@@ -42,6 +42,16 @@ describe("Input schemas", () => {
     expect(result.success).toBe(false);
   });
 
+  it("rejects Bun tools combined with Oxlint or Vite+", () => {
+    for (const conflictingAddon of ["oxlint", "vite-plus"]) {
+      const result = AddInputSchema.safeParse({
+        addons: ["bun-tools", conflictingAddon],
+      });
+
+      expect(result.success).toBe(false);
+    }
+  });
+
   it("rejects conflicting observability addon combinations", () => {
     const result = AddInputSchema.safeParse({ addons: ["evlog", "axiom"] });
 

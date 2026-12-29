@@ -8,10 +8,10 @@ import path from "node:path";
 
 import { usesAlchemyManagedDatabase } from "@better-t-stack/types";
 import { Result } from "better-result";
-import fs from "fs-extra";
 
 import type { ProjectConfig } from "../../types";
 import { DatabaseSetupError, UserCancelledError } from "../../utils/errors";
+import fs from "../../utils/fs";
 import { runOptionalStep } from "../../utils/optional-step";
 import { setupDockerCompose } from "../database-providers/docker-compose-setup";
 import { setupNeonPostgres } from "../database-providers/neon-setup";

@@ -1,4 +1,4 @@
-import fs from "fs-extra";
+import fs from "./fs";
 
 export interface EnvVariable {
   key: string;

@@ -2,10 +2,10 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 
 import { Result, TaggedError } from "better-result";
-import { join, dirname } from "pathe";
 
 import { getBinaryTemplatesRoot } from "./core/template-reader";
 import type { VirtualFileTree, VirtualNode, VirtualFile, VirtualDirectory } from "./types";
+import { join, dirname } from "./utils/path";
 
 const BINARY_FILE_MARKER = "[Binary file]";
 
